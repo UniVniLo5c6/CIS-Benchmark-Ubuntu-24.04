@@ -583,3 +583,339 @@ Trước khi End Lab, thông báo cả nhóm, lưu log và source. Không Termin
 - AWS CLI: <https://docs.aws.amazon.com/cli/>
 - Docker: <https://docs.docker.com/>
 - Rsyslog: <https://www.rsyslog.com/doc/>
+
+## 17. Manual SSH Recovery
+
+### 17.1. Phạm vi áp dụng
+
+Sử dụng khi:
+
+- Public IP của máy Local thay đổi.
+- SSH đến EC2 Controller bị timeout.
+- Provision thất bại tại task Wait until SSH is available.
+- Controller chưa được thiết lập hoặc chưa nhận source code.
+- Controller không thể kết nối Victim qua Private IP.
+
+Kiến trúc kết nối:
+
+Local WSL -- SSH/Public IP --> Controller
+Controller -- SSH/Private IP --> Victim
+
+Không yêu cầu Jump Host.
+Không yêu cầu Local WSL kết nối trực tiếp Victim.
+
+### 17.2. Kiểm tra AWS Credentials
+
+Thực hiện trên Local WSL:
+
+```bash
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+
+aws sts get-caller-identity
+
+aws ec2 describe-instances \
+    --region us-east-1 \
+    --filters Name=instance-state-name,Values=running \
+    --query 'Reservations[].Instances[].{Name:Tags[?Key==`Name`]|[0].Value,ID:InstanceId,PublicIP:PublicIpAddress,PrivateIP:PrivateIpAddress}' \
+    --output table
+```
+
+Nếu credentials hết hạn, cập nhật ~/.aws/credentials
+bằng credentials mới từ AWS Academy Learner Lab.
+
+Xác minh đúng Project, Instance ID và địa chỉ IP
+trước khi tiếp tục.
+
+### 17.3. Khôi phục Public IP và Security Group
+
+Ưu tiên sử dụng helper:
+
+```bash
+source scripts/cis_commands.sh
+cis-refresh
+cis-connect
+```
+
+Nếu helper không hoạt động, kiểm tra thủ công:
+
+```bash
+export MY_PUBLIC_IP=$(curl -4fsS --max-time 10 https://api.ipify.org)
+echo "$MY_PUBLIC_IP"
+```
+
+Xác định Security Group của Controller trên AWS Console.
+
+Nếu Public IP mới chưa được cấp quyền SSH:
+
+```bash
+read -rp "Security Group ID: " SG_ID
+
+aws ec2 authorize-security-group-ingress \
+    --region us-east-1 \
+    --group-id "$SG_ID" \
+    --protocol tcp \
+    --port 22 \
+    --cidr "${MY_PUBLIC_IP}/32"
+```
+
+Nếu rule đã tồn tại, không cần thêm lại.
+
+Không mở TCP 22 cho 0.0.0.0/0.
+Không xóa các rule đang được thành viên khác sử dụng.
+
+### 17.4. SSH thủ công vào Controller
+
+Trên Local WSL:
+
+```bash
+read -rp "Controller Public IP: " CONTROLLER_PUBLIC_IP
+
+export CONTROLLER_PUBLIC_IP
+
+nc -vz -w 5 "$CONTROLLER_PUBLIC_IP" 22
+
+ssh -i ~/.ssh/cis-benchmark.pem \
+    -o IdentitiesOnly=yes \
+    -o ConnectTimeout=10 \
+    ubuntu@"$CONTROLLER_PUBLIC_IP"
+```
+
+Xác minh EC2 Controller:
+
+```bash
+hostname
+ip -br -4 addr
+whoami
+sudo -n whoami
+```
+
+Nếu SSH host key thay đổi, xác minh Instance ID
+và fingerprint trước khi cập nhật known_hosts.
+
+Không vô hiệu hóa SSH host key checking.
+
+### 17.5. Kiểm tra kết nối Controller đến Victim
+
+Thực hiện trên Controller:
+
+```bash
+read -rp "Victim Private IP: " VICTIM_PRIVATE_IP
+
+export VICTIM_PRIVATE_IP
+
+nc -vz -w 5 "$VICTIM_PRIVATE_IP" 22
+
+ssh -i ~/.ssh/cis-controller \
+    -o IdentitiesOnly=yes \
+    ubuntu@"$VICTIM_PRIVATE_IP"
+```
+
+Trên Victim:
+
+```bash
+hostname
+ip -br -4 addr
+sudo -n whoami
+exit
+```
+
+Nếu TCP 22 không kết nối được, kiểm tra Security Group,
+trạng thái SSH service, UFW và Private IP.
+
+### 17.6. Khôi phục SSH Key trong Fresh Deployment
+
+Chỉ thực hiện khi Controller mới chưa có SSH Key
+và quá trình Setup Controller bị gián đoạn.
+
+Ưu tiên cơ chế tạo SSH Key riêng của role setup_controller.
+
+Nếu sử dụng phương án SSH Key chung của nhóm,
+có thể chuyển key từ Local WSL sang Controller.
+
+Trên Local WSL:
+
+```bash
+ssh -i ~/.ssh/cis-benchmark.pem \
+    ubuntu@"$CONTROLLER_PUBLIC_IP" \
+    'mkdir -p ~/.ssh && chmod 700 ~/.ssh && test ! -e ~/.ssh/cis-controller' \
+&& scp -i ~/.ssh/cis-benchmark.pem \
+    ~/.ssh/cis-benchmark.pem \
+    ubuntu@"$CONTROLLER_PUBLIC_IP":/home/ubuntu/.ssh/cis-controller
+```
+
+Trên Controller:
+
+```bash
+chmod 600 ~/.ssh/cis-controller
+
+ssh-keygen -y -f ~/.ssh/cis-controller \
+    > ~/.ssh/cis-controller.pub
+```
+
+Kiểm tra SSH đến Victim qua Private IP.
+
+Không ghi đè SSH Key đang hoạt động.
+Không commit hoặc đưa Private Key lên GitHub.
+Việc sử dụng key chung làm tăng phạm vi ảnh hưởng
+nếu Private Key bị lộ.
+
+### 17.7. Phân phối source code thủ công
+
+Chỉ thực hiện nếu Provision đã tạo EC2 nhưng chưa
+hoàn thành quá trình phân phối source code.
+
+Trên Local WSL, tại repository đã clone:
+
+```bash
+git status --short
+git rev-parse HEAD
+
+mkdir -p ~/backups
+
+git archive \
+    --format=tar.gz \
+    --output="$HOME/backups/cis-source.tar.gz" \
+    HEAD
+
+scp -i ~/.ssh/cis-benchmark.pem \
+    ~/backups/cis-source.tar.gz \
+    ubuntu@"$CONTROLLER_PUBLIC_IP":/home/ubuntu/
+```
+
+git archive HEAD chỉ đóng gói source đã commit.
+Các thay đổi chưa commit không được đưa vào archive.
+Kiểm tra không có credentials hoặc Private Key
+trong các file đã được Git theo dõi.
+
+### 17.8. Thiết lập Controller thủ công
+
+Chỉ thực hiện trên Controller mới chưa hoàn thành Setup.
+
+```bash
+sudo apt update
+
+sudo apt install -y \
+    python3 python3-pip python3-venv \
+    git openssh-client ca-certificates
+
+mkdir -p ~/.venvs
+
+python3 -m venv ~/.venvs/ansible
+
+source ~/.venvs/ansible/bin/activate
+
+pip install ansible-core==2.17.14
+```
+
+Giải nén source vào thư mục project mới:
+
+```bash
+mkdir -p ~/projects/cis-benchmark-unified
+
+tar -xzf ~/cis-source.tar.gz \
+    -C ~/projects/cis-benchmark-unified
+
+cd ~/projects/cis-benchmark-unified
+
+ansible --version
+```
+
+Không giải nén đè lên project đang hoạt động.
+
+### 17.9. Tạo Inventory Controller thủ công
+
+Chỉ thực hiện khi Inventory chưa được tạo đúng.
+
+```bash
+read -rp "Victim Name: " VICTIM_NAME
+read -rp "Victim Private IP: " VICTIM_PRIVATE_IP
+read -rp "Controller Name: " CONTROLLER_NAME
+read -rp "Controller Private IP: " CONTROLLER_PRIVATE_IP
+```
+
+Sao lưu Inventory hiện có trước khi chỉnh sửa.
+
+```bash
+mkdir -p inventory
+
+cp -a inventory/hosts.ini \
+    "inventory/hosts.ini.backup.$(date +%s)"
+```
+
+Nếu file chưa tồn tại thì bỏ qua lệnh cp.
+
+```bash
+cat > inventory/hosts.ini <<INVENTORY
+[local]
+localhost ansible_connection=local
+
+[victim]
+${VICTIM_NAME} ansible_host=${VICTIM_PRIVATE_IP} private_ip=${VICTIM_PRIVATE_IP}
+
+[victim:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/cis-controller
+ansible_python_interpreter=/usr/bin/python3
+member2_sshd_listen_address=${VICTIM_PRIVATE_IP}
+member2_sshd_listen_port=22
+member4_tls_target=${CONTROLLER_PRIVATE_IP}
+member4_tls_port=6514
+member4_tls_peer=${CONTROLLER_NAME}
+INVENTORY
+
+chmod 600 inventory/hosts.ini
+```
+
+### 17.10. Xác minh khả năng quản trị bằng Ansible
+
+Trên Controller:
+
+```bash
+cd ~/projects/cis-benchmark-unified
+
+source ~/.venvs/ansible/bin/activate
+
+ansible-inventory --graph
+
+ansible victim -m ping
+
+ansible victim -b -m command -a "whoami"
+```
+
+Kết quả kỳ vọng:
+
+- Inventory chứa đúng Victim.
+- Ansible trả về pong.
+- Lệnh whoami với become trả về root.
+
+### 17.11. Tiếp tục workflow sau khi khôi phục
+
+```bash
+source scripts/cis_controller_commands.sh
+
+export CIS_TARGET="$VICTIM_NAME"
+export CIS_TARGET_IP="$VICTIM_PRIVATE_IP"
+```
+
+Nếu hệ thống đã hoàn thành Setup nhưng chưa Remediation:
+
+```bash
+cis-verify initial
+```
+
+Nếu hệ thống đã hoàn thành Remediation:
+
+```bash
+cis-verify final
+```
+
+Tiếp tục từ checkpoint gần nhất.
+
+Không chạy lại Provision, Setup hoặc Destroy chỉ vì
+mất kết nối SSH hoặc hết phiên AWS Academy.
+
+Các thao tác khôi phục thủ công phải được ghi nhận
+riêng trong báo cáo, không được mô tả là các task
+Provision đã tự động thực hiện thành công.
+
