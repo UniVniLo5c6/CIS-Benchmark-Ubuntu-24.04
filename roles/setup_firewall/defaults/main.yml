@@ -1,0 +1,10 @@
+---
+cis_firewall_setup_approved: false
+
+cis_ufw_controller_ip: "{{ member4_tls_target | default('') }}"
+cis_ufw_dns_server: ""
+
+cis_ufw_ssh_port: 22
+cis_ufw_tls_port: 6514
+
+cis_ufw_enable_approved: false

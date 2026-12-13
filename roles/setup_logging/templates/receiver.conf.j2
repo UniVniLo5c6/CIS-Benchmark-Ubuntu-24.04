@@ -1,0 +1,27 @@
+global(
+    DefaultNetstreamDriverCAFile="{{ cis_rsyslog_tls_dir }}/ca.crt"
+    DefaultNetstreamDriverCertFile="{{ cis_rsyslog_tls_dir }}/server.crt"
+    DefaultNetstreamDriverKeyFile="{{ cis_rsyslog_tls_dir }}/server.key"
+)
+
+module(
+    load="imtcp"
+    StreamDriver.Name="gtls"
+    StreamDriver.Mode="1"
+    StreamDriver.AuthMode="x509/name"
+    PermittedPeer=["{{ cis_logging_client_name }}"]
+)
+
+ruleset(name="cis_remote_logging") {
+    action(
+        type="omfile"
+        file="{{ cis_logging_file }}"
+    )
+}
+
+input(
+    type="imtcp"
+    address="{{ cis_logging_receiver_ip }}"
+    port="{{ cis_logging_receiver_port }}"
+    ruleset="cis_remote_logging"
+)

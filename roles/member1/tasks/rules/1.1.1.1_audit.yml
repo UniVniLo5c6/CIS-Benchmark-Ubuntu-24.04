@@ -1,0 +1,23 @@
+---
+- name: "1.1.1.1 | Execute CIS check"
+  ansible.builtin.import_tasks:
+    file: 1.1.1.1_check.yml
+
+- name: "1.1.1.1 | Submit CIS result"
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report
+  vars:
+    cis_rule_id: "1.1.1.1"
+    cis_rule_name: "Ensure cramfs kernel module is not available"
+    cis_rule_type: "Automated"
+    cis_rule_status: "{{ cramfs_status }}"
+
+    cis_rule_actual: >-
+      Exists={{ cramfs_exists }},
+      Loaded={{ cramfs_is_loaded }},
+      Blacklisted={{ cramfs_blacklisted }},
+      Blocked={{ cramfs_install_blocked }}
+
+    cis_rule_expected: "Absent or unloaded and disabled"
+    cis_rule_default: "N/A"

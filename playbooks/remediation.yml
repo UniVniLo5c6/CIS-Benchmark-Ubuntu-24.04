@@ -1,0 +1,37 @@
+---
+- name: CIS Benchmark Remediation
+  hosts: victim
+  gather_facts: true
+  become: true
+
+  vars:
+    cis_members:
+      - member1
+      - member2
+      - member3
+      - member4
+
+  pre_tasks:
+    - name: Validate member selection
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: validate_members
+
+  tasks:
+    - name: Initialize remediation report
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: init_remediation
+
+    - name: Execute member remediation
+      ansible.builtin.include_role:
+        name: "{{ cis_member }}"
+        tasks_from: remediation
+      loop: >-
+        {{
+          ['member1', 'member3', 'member4', 'member2']
+          | select('in', cis_members)
+          | list
+        }}
+      loop_control:
+        loop_var: cis_member

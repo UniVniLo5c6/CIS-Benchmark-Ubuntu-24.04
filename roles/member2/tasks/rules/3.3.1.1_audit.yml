@@ -1,0 +1,20 @@
+
+---
+- name: "3.3.1.1 | Execute CIS check"
+  ansible.builtin.import_tasks:
+    file: 3.3.1.1_check.yml
+
+- name: "3.3.1.1 | Submit CIS result"
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report
+  vars:
+    cis_rule_id: "3.3.1.1"
+    cis_rule_name: "Ensure net.ipv4.ip_forward is configured"
+    cis_rule_type: "Automated"
+    cis_rule_status: "{{ rule_3_3_1_1_status }}"
+    cis_rule_actual: >-
+      Runtime={{ rule_3_3_1_1_runtime_value }},
+      Persistent={{ rule_3_3_1_1_persistent_value }}
+    cis_rule_expected: "Runtime=0, Persistent=0"
+    cis_rule_default: "1"

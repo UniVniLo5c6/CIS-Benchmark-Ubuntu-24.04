@@ -1,0 +1,56 @@
+---
+- name: Provision CIS Benchmark AWS infrastructure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+
+  vars_files:
+    - ../group_vars/aws.yml
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+  roles:
+    - provision
+
+- name: Wait for EC2 SSH connections
+  hosts: aws_ec2
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Wait until SSH is available
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        sleep: 5
+        timeout: 300
+
+- name: Setup CIS Benchmark Victim
+  ansible.builtin.import_playbook: setup_victim.yml
+
+- name: Setup CIS Benchmark Controller
+  ansible.builtin.import_playbook: setup_controller.yml
+
+- name: Verify CIS Benchmark infrastructure
+  hosts: aws_ec2
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Verify Ansible connectivity
+      ansible.builtin.ping:
+
+    - name: Verify privilege escalation
+      ansible.builtin.command:
+        cmd: whoami
+      become: true
+      register: provision_sudo_result
+      changed_when: false
+
+    - name: Validate root access
+      ansible.builtin.assert:
+        that:
+          - provision_sudo_result.stdout == "root"
+        success_msg: "Infrastructure is ready."
+        fail_msg: "Privilege escalation failed."

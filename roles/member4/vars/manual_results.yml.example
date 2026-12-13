@@ -1,0 +1,5 @@
+---
+# "PENDING" "PASS" "FAIL" "ERROR"
+member4_manual_results:
+  "6.1.1.1.4": "PENDING"
+  "6.1.1.1.5": "PENDING"

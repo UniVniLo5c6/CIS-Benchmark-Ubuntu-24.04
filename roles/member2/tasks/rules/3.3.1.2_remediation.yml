@@ -1,0 +1,40 @@
+
+---
+- name: "3.3.1.2 | Check before remediation"
+  ansible.builtin.import_tasks:
+    file: 3.3.1.2_check.yml
+
+- name: "3.3.1.2 | Save initial status"
+  ansible.builtin.set_fact:
+    rule_3_3_1_2_initial_status: "{{ rule_3_3_1_2_status }}"
+
+- name: "3.3.1.2 | Execute remediation"
+  ansible.builtin.script:
+    cmd: "{{ role_path }}/files/remediation/3.3.1.2.sh"
+    executable: /bin/bash
+  register: rule_3_3_1_2_fix
+  failed_when: false
+  when: rule_3_3_1_2_initial_status == 'FAIL'
+
+- name: "3.3.1.2 | Verify after remediation"
+  ansible.builtin.include_tasks:
+    file: 3.3.1.2_check.yml
+  when: rule_3_3_1_2_initial_status == 'FAIL'
+
+- name: Display CIS remediation result
+  ansible.builtin.debug:
+    msg: >-
+      {{
+        '[SKIP]'
+        if rule_3_3_1_2_initial_status == 'PASS'
+        else '[ERROR]'
+        if (
+          rule_3_3_1_2_initial_status == 'ERROR'
+          or rule_3_3_1_2_fix.rc | default(-1) != 0
+          or rule_3_3_1_2_status == 'ERROR'
+        )
+        else '[FIXED]'
+        if rule_3_3_1_2_status == 'PASS'
+        else '[FAILED]'
+      }}
+      3.3.1.2 Ensure net.ipv4.conf.all.forwarding is configured

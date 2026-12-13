@@ -1,0 +1,15 @@
+---
+victim_packages:
+  - openssh-server
+  - ufw
+  - auditd
+  - ca-certificates
+  - openssl
+
+victim_services:
+  - ssh.service
+  - ssh.socket
+  - ufw.service
+  - auditd.service
+  - rsyslog.service
+  - systemd-journald.service

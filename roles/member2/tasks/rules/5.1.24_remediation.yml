@@ -1,0 +1,94 @@
+---
+- name: "5.1.24 | Check before remediation"
+  ansible.builtin.import_tasks:
+    file: 5.1.24_check.yml
+
+- name: "5.1.24 | Save initial status"
+  ansible.builtin.set_fact:
+    rule_5_1_24_initial_status: "{{ rule_5_1_24_status }}"
+
+- name: "5.1.24 | Execute remediation"
+  ansible.builtin.script:
+    cmd: "{{ role_path }}/files/remediation/5.1.24.sh"
+    executable: /bin/bash
+  become: true
+  environment:
+    CIS_SSHD_LISTEN_ADDRESS: >-
+      {{ member2_sshd_listen_address | default('') }}
+    CIS_SSHD_LISTEN_PORT: >-
+      {{ member2_sshd_listen_port | default(22) }}
+    CIS_SSHD_LISTEN_APPROVED: >-
+      {{
+        (member2_sshd_listen_approved | default(false) | bool)
+        | ternary('true', 'false')
+      }}
+  register: rule_5_1_24_fix
+  failed_when: false
+  when: rule_5_1_24_initial_status == 'FAIL'
+
+- name: "5.1.24 | Verify after remediation"
+  ansible.builtin.include_tasks:
+    file: 5.1.24_check.yml
+  when: rule_5_1_24_initial_status == 'FAIL'
+
+- name: "5.1.24 | Confirm fresh SSH connection and cancel rollback"
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - "-S"
+      - "none"
+      - "-o"
+      - "BatchMode=yes"
+      - "-o"
+      - "ConnectTimeout=10"
+      - "-o"
+      - "StrictHostKeyChecking=yes"
+      - "-o"
+      - "IdentitiesOnly=yes"
+      - "-i"
+      - "{{ hostvars[inventory_hostname].ansible_ssh_private_key_file | expanduser }}"
+      - "-p"
+      - "{{ member2_sshd_listen_port | default(22) | string }}"
+      - "{{ hostvars[inventory_hostname].ansible_user }}@{{ hostvars[inventory_hostname].ansible_host }}"
+      - >-
+        sudo -n sh -c 'systemctl is-active --quiet cis-5-1-24-rollback.timer
+        && systemctl stop cis-5-1-24-rollback.timer
+        && ! systemctl is-active --quiet cis-5-1-24-rollback.service'
+  delegate_to: localhost
+  become: false
+  register: rule_5_1_24_confirm
+  failed_when: false
+  changed_when: rule_5_1_24_confirm.rc | default(-1) == 0
+  when:
+    - rule_5_1_24_initial_status == 'FAIL'
+    - rule_5_1_24_fix.rc | default(-1) == 0
+    - rule_5_1_24_status == 'PASS'
+
+- name: Display CIS remediation result
+  ansible.builtin.debug:
+    msg: >-
+      {{
+        '[SKIP]'
+        if rule_5_1_24_initial_status == 'PASS'
+        else '[ERROR]'
+        if (
+          rule_5_1_24_initial_status == 'ERROR'
+          or rule_5_1_24_fix.rc | default(-1) != 0
+          or (
+              rule_5_1_24_status == 'PASS'
+              and rule_5_1_24_confirm.rc | default(-1) != 0
+             )
+          or rule_5_1_24_status == 'ERROR'
+        )
+        else '[FIXED]'
+        if rule_5_1_24_status == 'PASS'
+        else '[FAILED]'
+      }}
+      5.1.24 Ensure sshd ListenAddress is configured
+      | Initial={{ rule_5_1_24_initial_status }}
+      | Final={{ rule_5_1_24_status }}
+      | RC={{ rule_5_1_24_fix.rc | default('N/A') }}
+      | SSH_CONFIRM_RC={{ rule_5_1_24_confirm.rc | default('N/A') }}
+      | SSH_CONFIRM_STDERR={{ rule_5_1_24_confirm.stderr | default('N/A') }}
+      | STDOUT={{ rule_5_1_24_fix.stdout | default('N/A') }}
+      | STDERR={{ rule_5_1_24_fix.stderr | default('N/A') }}

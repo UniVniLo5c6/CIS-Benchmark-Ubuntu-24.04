@@ -1,0 +1,9 @@
+---
+- name: Generate EC2 inventory
+  ansible.builtin.template:
+    src: hosts.ini.j2
+    dest: "{{ playbook_dir }}/../inventory/hosts.ini"
+    mode: '0600'
+
+- name: Refresh Ansible inventory
+  ansible.builtin.meta: refresh_inventory

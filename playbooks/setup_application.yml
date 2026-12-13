@@ -1,0 +1,9 @@
+---
+- name: Deploy CIS Benchmark Application
+  hosts: victim
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+
+  roles:
+    - setup_application

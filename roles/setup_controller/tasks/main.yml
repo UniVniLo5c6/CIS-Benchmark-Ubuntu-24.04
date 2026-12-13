@@ -1,0 +1,53 @@
+---
+- name: Install controller system packages
+  ansible.builtin.apt:
+    name: "{{ controller_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Create virtual environment directory
+  ansible.builtin.file:
+    path: "{{ controller_home }}/.venvs"
+    state: directory
+    owner: "{{ controller_user }}"
+    group: "{{ controller_user }}"
+    mode: '0755'
+  become: true
+
+- name: Install Ansible Core in virtual environment
+  ansible.builtin.pip:
+    name: "ansible-core=={{ controller_ansible_version }}"
+    virtualenv: "{{ controller_venv_path }}"
+    virtualenv_command: python3 -m venv
+    state: present
+  become: false
+
+- name: Create project directory
+  ansible.builtin.file:
+    path: "{{ controller_project_path }}"
+    state: directory
+    owner: "{{ controller_user }}"
+    group: "{{ controller_user }}"
+    mode: '0755'
+  become: true
+
+- name: Verify Ansible installation
+  ansible.builtin.command:
+    cmd: "{{ controller_venv_path }}/bin/ansible --version"
+  register: controller_ansible_info
+  changed_when: false
+
+- name: Display Ansible version
+  ansible.builtin.debug:
+    msg: "{{ controller_ansible_info.stdout_lines }}"
+
+- name: Configure controller SSH access
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Deploy CIS source code
+  ansible.builtin.import_tasks: deploy_code.yml
+
+- name: Configure controller inventory
+  ansible.builtin.import_tasks: inventory.yml

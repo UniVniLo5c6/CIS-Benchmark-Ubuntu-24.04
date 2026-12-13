@@ -1,0 +1,67 @@
+---
+- name: Calculate CIS report statistics
+  ansible.builtin.set_fact:
+    cis_total: "{{ cis_results | length }}"
+
+    cis_automated: >-
+      {{ cis_results | selectattr('type', 'equalto', 'Automated')
+         | list | length }}
+
+    cis_manual: >-
+      {{ cis_results | selectattr('type', 'equalto', 'Manual')
+         | list | length }}
+
+    cis_passed: >-
+      {{ cis_results | selectattr('status', 'equalto', 'PASS')
+         | list | length }}
+
+    cis_failed: >-
+      {{ cis_results | selectattr('status', 'equalto', 'FAIL')
+         | list | length }}
+
+    cis_errors: >-
+      {{ cis_results | selectattr('status', 'equalto', 'ERROR')
+         | list | length }}
+
+    cis_pending: >-
+      {{ cis_results | selectattr('status', 'equalto', 'PENDING')
+         | list | length }}
+
+- name: Display CIS report summary
+  ansible.builtin.debug:
+    msg:
+      - "Host: {{ inventory_hostname }}"
+      - "Total: {{ cis_total }}"
+      - "Automated: {{ cis_automated }}"
+      - "Manual: {{ cis_manual }}"
+      - "PASS: {{ cis_passed }}"
+      - "FAIL: {{ cis_failed }}"
+      - "ERROR: {{ cis_errors }}"
+      - "PENDING: {{ cis_pending }}"
+      - >-
+        Compliance:
+        {{ (((cis_passed | int / cis_total | int) * 100)
+            | round(2) | string) ~ '%'
+           if cis_total | int > 0 else 'N/A' }}
+
+- name: Validate CIS report completeness
+  ansible.builtin.assert:
+    that:
+      - (cis_total | int) == ((cis_members | length) * 7)
+      - (cis_automated | int) == ((cis_members | length) * 5)
+      - (cis_manual | int) == ((cis_members | length) * 2)
+      - (cis_results | map(attribute='id') | unique | list | length) == (cis_total | int)
+      - >
+        (cis_passed | int) +
+        (cis_failed | int) +
+        (cis_errors | int) +
+        (cis_pending | int) == (cis_total | int)
+    fail_msg: "Incomplete or inconsistent CIS report."
+    success_msg: "CIS report completeness verified."
+
+- name: Validate CIS audit execution
+  ansible.builtin.assert:
+    that:
+      - (cis_errors | int) == 0
+    fail_msg: "CIS audit completed with execution errors."
+    success_msg: "CIS audit completed without execution errors."

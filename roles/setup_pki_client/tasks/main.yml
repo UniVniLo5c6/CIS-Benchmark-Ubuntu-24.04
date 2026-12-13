@@ -1,0 +1,78 @@
+---
+- name: Validate client PKI deployment
+  ansible.builtin.assert:
+    that:
+      - cis_pki_setup_approved | bool
+      - groups['victim'] | length == 1
+      - ansible_distribution == 'Ubuntu'
+      - ansible_distribution_version == '24.04'
+      - cis_pki_client_ip in ansible_facts.all_ipv4_addresses
+      - cis_pki_client_name is match('^[a-zA-Z0-9][a-zA-Z0-9-]*$')
+    fail_msg: "Client PKI deployment is not approved or target is invalid."
+
+- name: Install client PKI dependencies
+  ansible.builtin.apt:
+    name:
+      - openssl
+      - ca-certificates
+    state: present
+
+- name: Ensure syslog group exists
+  ansible.builtin.group:
+    name: syslog
+    system: true
+    state: present
+
+- name: Create client TLS directory
+  ansible.builtin.file:
+    path: "{{ cis_pki_client_dir }}"
+    state: directory
+    owner: root
+    group: syslog
+    mode: '0750'
+
+- name: Generate victim private key
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - genpkey
+      - -algorithm
+      - RSA
+      - -pkeyopt
+      - rsa_keygen_bits:3072
+      - -out
+      - "{{ cis_pki_client_dir }}/victim.key"
+    creates: "{{ cis_pki_client_dir }}/victim.key"
+
+- name: Protect victim private key
+  ansible.builtin.file:
+    path: "{{ cis_pki_client_dir }}/victim.key"
+    owner: root
+    group: syslog
+    mode: '0640'
+
+- name: Generate victim certificate request
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -sha256
+      - -key
+      - "{{ cis_pki_client_dir }}/victim.key"
+      - -out
+      - "{{ cis_pki_client_dir }}/victim.csr"
+      - -subj
+      - "/CN={{ cis_pki_client_name }}"
+    creates: "{{ cis_pki_client_dir }}/victim.csr"
+
+- name: Read victim certificate request
+  ansible.builtin.slurp:
+    src: "{{ cis_pki_client_dir }}/victim.csr"
+  register: cis_client_csr
+
+- name: Sign victim certificate on controller
+  ansible.builtin.import_tasks: sign.yml
+
+- name: Install and verify victim certificates
+  ansible.builtin.import_tasks: install.yml

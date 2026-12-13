@@ -1,0 +1,18 @@
+
+---
+- name: "4.1.4 | Execute CIS check"
+  ansible.builtin.import_tasks:
+    file: 4.1.4_check.yml
+
+- name: "4.1.4 | Submit CIS result"
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report
+  vars:
+    cis_rule_id: "4.1.4"
+    cis_rule_name: "Ensure ufw outgoing default is configured"
+    cis_rule_type: "Automated"
+    cis_rule_status: "{{ rule_4_1_4_status }}"
+    cis_rule_actual: "{{ rule_4_1_4_actual_value }}"
+    cis_rule_expected: "deny (outgoing) or reject (outgoing)"
+    cis_rule_default: "allow (outgoing)"

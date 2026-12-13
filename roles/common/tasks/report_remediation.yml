@@ -1,0 +1,31 @@
+---
+- name: Validate CIS remediation result
+  ansible.builtin.assert:
+    that:
+      - cis_remediation_results is defined
+      - cis_remediation_rule_id is defined
+      - cis_remediation_rule_name is defined
+      - cis_remediation_status in ['FIXED', 'SKIP', 'FAILED', 'ERROR']
+      - cis_remediation_rule_id not in
+        (cis_remediation_results | map(attribute='id') | list)
+    fail_msg: "Invalid or duplicate CIS remediation result."
+
+- name: Store CIS remediation result
+  ansible.builtin.set_fact:
+    cis_remediation_results: >-
+      {{
+        cis_remediation_results + [{
+          'id': cis_remediation_rule_id,
+          'name': cis_remediation_rule_name,
+          'member': cis_member,
+          'status': cis_remediation_status
+        }]
+      }}
+
+- name: Display CIS remediation result
+  ansible.builtin.debug:
+    msg: >-
+      [{{ cis_remediation_status }}]
+      {{ cis_remediation_rule_id }}
+      {{ cis_remediation_rule_name }}
+      {{ cis_remediation_details | default('') }}

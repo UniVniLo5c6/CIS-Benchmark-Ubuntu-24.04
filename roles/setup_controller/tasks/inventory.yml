@@ -1,0 +1,47 @@
+---
+- name: Create controller inventory directory
+  ansible.builtin.file:
+    path: "{{ controller_project_path }}/inventory"
+    state: directory
+    mode: '0755'
+
+- name: Generate controller private inventory
+  ansible.builtin.template:
+    src: hosts.ini.j2
+    dest: "{{ controller_project_path }}/inventory/hosts.ini"
+    mode: '0600'
+
+- name: Generate controller Ansible configuration
+  ansible.builtin.template:
+    src: ansible.cfg.j2
+    dest: "{{ controller_project_path }}/ansible.cfg"
+    mode: '0644'
+
+- name: Test Ansible connectivity from controller
+  ansible.builtin.command:
+    cmd: "{{ controller_venv_path }}/bin/ansible victim -m ping"
+    chdir: "{{ controller_project_path }}"
+  register: controller_ping_result
+  changed_when: false
+
+- name: Display controller ping result
+  ansible.builtin.debug:
+    msg: "{{ controller_ping_result.stdout_lines }}"
+
+- name: Verify controller privilege escalation
+  ansible.builtin.command:
+    cmd: "{{ controller_venv_path }}/bin/ansible victim -b -m command -a whoami"
+    chdir: "{{ controller_project_path }}"
+  register: controller_sudo_result
+  changed_when: false
+
+- name: Display controller sudo result
+  ansible.builtin.debug:
+    msg: "{{ controller_sudo_result.stdout_lines }}"
+
+- name: Validate controller root access to victim
+  ansible.builtin.assert:
+    that:
+      - "'root' in controller_sudo_result.stdout_lines"
+    success_msg: "Controller can manage Victim with root privileges."
+    fail_msg: "Controller privilege escalation verification failed."

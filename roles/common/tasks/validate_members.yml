@@ -1,0 +1,11 @@
+---
+- name: Validate selected CIS members
+  ansible.builtin.assert:
+    that:
+      - cis_members is sequence
+      - cis_members is not string
+      - cis_members is not mapping
+      - cis_members | length > 0
+      - cis_members | difference(['member1', 'member2', 'member3', 'member4']) | length == 0
+      - cis_members | unique | length == cis_members | length
+    fail_msg: "Invalid CIS member selection."

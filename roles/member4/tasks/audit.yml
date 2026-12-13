@@ -1,0 +1,26 @@
+---
+
+- name: Audit CIS Rule 6.1.1.1.1
+  ansible.builtin.import_tasks:
+    file: rules/6.1.1.1.1_audit.yml
+
+- name: Audit CIS Rule 6.1.2.1
+  ansible.builtin.import_tasks:
+    file: rules/6.1.2.1_audit.yml
+
+- name: Audit CIS Rule 6.1.2.2
+  ansible.builtin.import_tasks:
+    file: rules/6.1.2.2_audit.yml
+
+- name: Audit CIS Rule 6.1.2.8
+  ansible.builtin.import_tasks:
+    file: rules/6.1.2.8_audit.yml
+
+- name: Audit CIS Rule 6.1.2.9
+  ansible.builtin.import_tasks:
+    file: rules/6.1.2.9_audit.yml
+
+- name: Load Manual CIS results
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: manual

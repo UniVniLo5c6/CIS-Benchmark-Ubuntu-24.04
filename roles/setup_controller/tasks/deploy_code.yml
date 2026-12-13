@@ -1,0 +1,68 @@
+---
+- name: Create temporary source archive on local machine
+  ansible.builtin.tempfile:
+    state: file
+    suffix: .tar.gz
+  delegate_to: localhost
+  become: false
+  register: cis_source_archive
+
+- name: Package and deploy CIS source code
+  block:
+    - name: Package CIS source code
+      ansible.builtin.command:
+        argv:
+          - tar
+          - --exclude=manual_results.yml
+          - --exclude=manual_results_test.yml
+          - --exclude=manual_results.*.yml
+          - --exclude=archive
+          - --exclude=__pycache__
+          - --exclude=*.bak
+          - -czf
+          - "{{ cis_source_archive.path }}"
+          - -C
+          - "{{ playbook_dir }}/.."
+          - roles/common
+          - roles/member1
+          - roles/member2
+          - roles/member3
+          - roles/member4
+          - roles/setup_application
+          - roles/setup_firewall
+          - roles/setup_pki
+          - roles/setup_pki_client
+          - roles/setup_logging
+          - playbooks/verify_application.yml
+          - playbooks/setup_logging.yml
+          - playbooks/setup_pki.yml
+          - playbooks/setup_application.yml
+          - playbooks/setup_firewall.yml
+          - playbooks/audit.yml
+          - playbooks/remediation.yml
+          - playbooks/re_audit.yml
+          - callback_plugins/cis_report.py
+          - scripts/init_manual_results.py
+          - scripts/cis_controller_commands.sh
+      delegate_to: localhost
+      become: false
+
+    - name: Deploy CIS source code to controller
+      ansible.builtin.unarchive:
+        src: "{{ cis_source_archive.path }}"
+        dest: "{{ controller_project_path }}"
+        remote_src: false
+
+    - name: Create controller reports directory
+      ansible.builtin.file:
+        path: "{{ controller_project_path }}/reports"
+        state: directory
+        mode: '0750'
+
+  always:
+    - name: Remove temporary source archive
+      ansible.builtin.file:
+        path: "{{ cis_source_archive.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false

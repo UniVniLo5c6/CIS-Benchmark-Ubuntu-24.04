@@ -1,0 +1,109 @@
+---
+- name: Validate logging receiver deployment
+  ansible.builtin.assert:
+    that:
+      - cis_logging_setup_approved | bool
+      - groups['victim'] | length == 1
+      - cis_logging_receiver_ip in ansible_facts.all_ipv4_addresses
+      - cis_logging_client_name is match('^[a-zA-Z0-9][a-zA-Z0-9-]*$')
+    fail_msg: "Logging setup is not approved or target is invalid."
+
+- name: Install receiver packages
+  ansible.builtin.apt:
+    name:
+      - rsyslog
+      - rsyslog-gnutls
+      - openssl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create receiver TLS directory
+  ansible.builtin.file:
+    path: "{{ cis_rsyslog_tls_dir }}"
+    state: directory
+    owner: root
+    group: syslog
+    mode: '0750'
+
+- name: Install receiver TLS certificates
+  ansible.builtin.copy:
+    src: "{{ cis_pki_dir }}/{{ item.name }}"
+    dest: "{{ cis_rsyslog_tls_dir }}/{{ item.name }}"
+    remote_src: true
+    owner: root
+    group: syslog
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: ca.crt, mode: '0644' }
+    - { name: server.crt, mode: '0644' }
+    - { name: server.key, mode: '0640' }
+  register: receiver_certificates
+
+- name: Prepare receiver AppArmor permissions
+  ansible.builtin.import_tasks: apparmor.yml
+
+- name: Create remote logging directory
+  ansible.builtin.file:
+    path: "{{ cis_logging_dir }}"
+    state: directory
+    owner: syslog
+    group: adm
+    mode: '0750'
+
+- name: Configure TLS receiver
+  block:
+    - name: Generate receiver configuration
+      ansible.builtin.template:
+        src: receiver.conf.j2
+        dest: /etc/rsyslog.d/60-cis-tls-receiver.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      register: receiver_config
+
+    - name: Validate rsyslog configuration
+      ansible.builtin.command:
+        cmd: rsyslogd -N1
+      changed_when: false
+
+    - name: Enable rsyslog receiver
+      ansible.builtin.systemd_service:
+        name: rsyslog
+        enabled: true
+        state: restarted
+
+    - name: Verify TLS listening port
+      ansible.builtin.wait_for:
+        host: "{{ cis_logging_receiver_ip }}"
+        port: "{{ cis_logging_receiver_port }}"
+        timeout: 15
+
+  rescue:
+    - name: Restore previous receiver configuration
+      ansible.builtin.copy:
+        src: "{{ receiver_config.backup_file }}"
+        dest: /etc/rsyslog.d/60-cis-tls-receiver.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      when: receiver_config.backup_file is defined
+
+    - name: Remove newly created invalid configuration
+      ansible.builtin.file:
+        path: /etc/rsyslog.d/60-cis-tls-receiver.conf
+        state: absent
+      when:
+        - receiver_config.changed | default(false)
+        - receiver_config.backup_file is not defined
+
+    - name: Restart rsyslog after rollback
+      ansible.builtin.systemd_service:
+        name: rsyslog
+        state: restarted
+
+    - name: Report receiver setup failure
+      ansible.builtin.fail:
+        msg: "TLS receiver setup failed. Inspect rsyslog configuration."

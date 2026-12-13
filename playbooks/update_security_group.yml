@@ -1,0 +1,23 @@
+---
+- name: Update SSH access for CIS Benchmark
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../group_vars/aws.yml
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+  tasks:
+    - name: Validate MY_PUBLIC_IP
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'MY_PUBLIC_IP') is match('^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])[.]){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')
+        fail_msg: "MY_PUBLIC_IP is missing or invalid."
+
+    - name: Update Security Group
+      ansible.builtin.include_role:
+        name: provision
+        tasks_from: security_group.yml

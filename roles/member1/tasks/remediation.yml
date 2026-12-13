@@ -1,0 +1,40 @@
+---
+- name: Validate Member 1 rule selection
+  ansible.builtin.assert:
+    that:
+      - >-
+        (cis_rule | default('all') | string) in [
+          'all',
+          '1.1.1.1',
+          '1.1.2.2.4',
+          '1.2.1.4',
+          '1.2.1.2',
+          '1.5.7'
+        ]
+    fail_msg: "Invalid CIS rule: {{ cis_rule | default('all') }}"
+    quiet: true
+
+- name: Remediate 1.1.1.1
+  ansible.builtin.include_tasks:
+    file: rules/1.1.1.1_remediation.yml
+  when: (cis_rule | default('all') | string) in ['all', '1.1.1.1']
+
+- name: Remediate 1.1.2.2.4
+  ansible.builtin.include_tasks:
+    file: rules/1.1.2.2.4_remediation.yml
+  when: (cis_rule | default('all') | string) in ['all', '1.1.2.2.4']
+
+- name: Remediate 1.2.1.4
+  ansible.builtin.include_tasks:
+    file: rules/1.2.1.4_remediation.yml
+  when: (cis_rule | default('all') | string) in ['all', '1.2.1.4']
+
+- name: Remediate 1.2.1.2
+  ansible.builtin.include_tasks:
+    file: rules/1.2.1.2_remediation.yml
+  when: (cis_rule | default('all') | string) in ['all', '1.2.1.2']
+
+- name: Remediate 1.5.7
+  ansible.builtin.include_tasks:
+    file: rules/1.5.7_remediation.yml
+  when: (cis_rule | default('all') | string) in ['all', '1.5.7']

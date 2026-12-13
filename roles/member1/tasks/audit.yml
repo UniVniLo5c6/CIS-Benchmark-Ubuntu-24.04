@@ -1,0 +1,20 @@
+---
+- name: Audit 1.1.1.1
+  ansible.builtin.import_tasks: rules/1.1.1.1_audit.yml
+
+- name: Audit 1.1.2.2.4
+  ansible.builtin.import_tasks: rules/1.1.2.2.4_audit.yml
+
+- name: Audit 1.2.1.4
+  ansible.builtin.import_tasks: rules/1.2.1.4_audit.yml
+
+- name: Audit 1.2.1.2
+  ansible.builtin.import_tasks: rules/1.2.1.2_audit.yml
+
+- name: Audit 1.5.7
+  ansible.builtin.import_tasks: rules/1.5.7_audit.yml
+
+- name: Report manual rules
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: manual

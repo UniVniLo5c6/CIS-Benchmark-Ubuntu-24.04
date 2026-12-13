@@ -1,0 +1,4 @@
+---
+- name: Initialize CIS remediation report
+  ansible.builtin.set_fact:
+    cis_remediation_results: []

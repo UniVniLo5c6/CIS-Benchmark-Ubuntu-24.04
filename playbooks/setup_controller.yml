@@ -1,0 +1,9 @@
+---
+- name: Setup CIS Benchmark Controller
+  hosts: controller
+  gather_facts: true
+  become: false
+  any_errors_fatal: true
+
+  roles:
+    - setup_controller

@@ -1,0 +1,13 @@
+---
+- name: Verify victim operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+      - ansible_distribution_version == "24.04"
+    fail_msg: "Victim must be Ubuntu 24.04 LTS."
+
+- name: Prepare victim packages
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Inspect victim services
+  ansible.builtin.import_tasks: services.yml

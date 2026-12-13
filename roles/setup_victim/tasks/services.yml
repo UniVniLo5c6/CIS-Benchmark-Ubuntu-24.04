@@ -1,0 +1,11 @@
+---
+- name: Gather victim service information
+  ansible.builtin.service_facts:
+
+- name: Display victim service status
+  ansible.builtin.debug:
+    msg:
+      - "Service: {{ item }}"
+      - "State: {{ ansible_facts.services.get(item, {}).get('state', 'not detected') }}"
+      - "Status: {{ ansible_facts.services.get(item, {}).get('status', 'unknown') }}"
+  loop: "{{ victim_services }}"

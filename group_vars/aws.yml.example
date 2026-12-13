@@ -1,0 +1,46 @@
+---
+# AWS configuration
+aws_region: us-east-1
+
+aws_vpc_id: "REPLACE_WITH_VPC_ID"
+aws_subnet_id: "REPLACE_WITH_SUBNET_ID"
+aws_availability_zone: us-east-1a
+
+# SSH configuration
+aws_key_name: vockey
+ssh_private_key_path: "{{ lookup('env', 'HOME') }}/.ssh/cis-benchmark.pem"
+ssh_user: ubuntu
+
+# Project configuration
+project_name: cis-benchmark
+
+# EC2 configuration
+ec2_instances:
+  - name: cis-victim
+    role: victim
+    instance_type: t3.small
+    volume_size: 20
+
+  - name: cis-controller
+    role: controller
+    instance_type: t3.small
+    volume_size: 20
+
+ec2_volume_type: gp3
+ec2_assign_public_ip: true
+
+# Security Group
+aws_security_group_name: cis-benchmark-sg
+aws_security_group_description: "Security group for CIS Benchmark Lab"
+
+# Ubuntu AMI
+ubuntu_ami_owner: "099720109477"
+ubuntu_ami_name: "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+
+# Allowed SSH source networks
+ssh_allowed_cidrs:
+  - "{{ lookup('env', 'MY_PUBLIC_IP') }}/32"
+# Internal communication
+aws_vpc_cidr: "REPLACE_WITH_VPC_CIDR"
+ssh_port: 22
+syslog_tls_port: 6514

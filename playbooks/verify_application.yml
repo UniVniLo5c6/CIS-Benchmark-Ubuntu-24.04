@@ -1,0 +1,191 @@
+---
+- name: Verify CIS Benchmark Application
+  hosts: victim
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+
+  vars:
+    cis_verify_remote_log: true
+    cis_verify_internet: true
+    cis_verify_internet_url: https://example.com/
+    cis_verify_container: cis-nginx
+    cis_verify_nginx_url: http://127.0.0.1:8080/
+    cis_verify_log_file: /var/log/cis-remote/nginx.log
+
+  tasks:
+    - name: Validate verification target
+      ansible.builtin.assert:
+        that:
+          - groups['victim'] | length == 1
+          - ansible_distribution == 'Ubuntu'
+          - ansible_distribution_version == '24.04'
+          - private_ip in ansible_facts.all_ipv4_addresses
+          - ansible_host == private_ip
+          - member4_tls_target is defined
+          - member4_tls_peer is defined
+
+    - name: Verify fresh SSH and sudo access
+      ansible.builtin.command:
+        argv:
+          - ssh
+          - -S
+          - none
+          - -o
+          - ControlMaster=no
+          - -o
+          - BatchMode=yes
+          - -o
+          - ConnectTimeout=10
+          - -o
+          - StrictHostKeyChecking=yes
+          - -o
+          - IdentitiesOnly=yes
+          - -i
+          - "{{ hostvars[inventory_hostname].ansible_ssh_private_key_file | expanduser }}"
+          - -p
+          - "{{ member2_sshd_listen_port | default(22) | string }}"
+          - "{{ hostvars[inventory_hostname].ansible_user }}@{{ hostvars[inventory_hostname].ansible_host }}"
+          - "sudo -n true && printenv SSH_CONNECTION"
+      delegate_to: localhost
+      become: false
+      register: verify_ssh
+      changed_when: false
+
+    - name: Verify SSH source address
+      ansible.builtin.assert:
+        that:
+          - verify_ssh.stdout.split() | first | default('') == member4_tls_target
+
+    - name: Verify Docker service
+      ansible.builtin.command:
+        cmd: systemctl is-active docker
+      changed_when: false
+
+    - name: Inspect Nginx container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - "{{ cis_verify_container }}"
+      register: verify_docker
+      changed_when: false
+
+    - name: Extract container information
+      ansible.builtin.set_fact:
+        verify_container_info: "{{ verify_docker.stdout | from_json | first }}"
+
+    - name: Validate container runtime
+      ansible.builtin.assert:
+        that:
+          - verify_container_info.State.Running
+          - verify_container_info.HostConfig.NetworkMode == 'host'
+          - verify_container_info.HostConfig.RestartPolicy.Name == 'unless-stopped'
+          - verify_container_info.HostConfig.LogConfig.Type == 'journald'
+
+    - name: Verify internet access from container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ cis_verify_container }}"
+          - wget
+          - -q
+          - -T
+          - "15"
+          - -O
+          - /dev/null
+          - "{{ cis_verify_internet_url }}"
+      changed_when: false
+      when: cis_verify_internet | bool
+
+    - name: Generate unique verification marker
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "import uuid; print('cis-verify-' + uuid.uuid4().hex)"
+      register: verify_marker
+      changed_when: false
+
+    - name: Verify Nginx HTTP response
+      ansible.builtin.uri:
+        url: "{{ cis_verify_nginx_url }}?cis_test={{ verify_marker.stdout }}"
+        status_code: 200
+        use_proxy: false
+      register: verify_http
+      changed_when: false
+
+    - name: Verify Nginx log in journald
+      ansible.builtin.command:
+        argv:
+          - journalctl
+          - -t
+          - "{{ cis_verify_container }}"
+          - -n
+          - "300"
+          - --no-pager
+          - -o
+          - cat
+      register: verify_journal
+      changed_when: false
+      until: verify_marker.stdout in verify_journal.stdout
+      retries: 10
+      delay: 2
+
+    - name: Verify mutual TLS connection
+      ansible.builtin.command:
+        argv:
+          - timeout
+          - "15"
+          - openssl
+          - s_client
+          - -connect
+          - "{{ member4_tls_target }}:{{ member4_tls_port | default(6514) }}"
+          - -CAfile
+          - /etc/rsyslog-tls/ca.crt
+          - -cert
+          - /etc/rsyslog-tls/victim.crt
+          - -key
+          - /etc/rsyslog-tls/victim.key
+          - -verify_hostname
+          - "{{ member4_tls_peer }}"
+          - -verify_return_error
+          - -brief
+          - -no_ign_eof
+        stdin: ""
+        stdin_add_newline: false
+      register: verify_tls
+      changed_when: false
+      failed_when: >-
+        verify_tls.rc != 0 or
+        'Verification: OK' not in verify_tls.stderr
+
+    - name: Verify fresh log received on Controller
+      ansible.builtin.command:
+        argv:
+          - grep
+          - -F
+          - --
+          - "{{ verify_marker.stdout }}"
+          - "{{ cis_verify_log_file }}"
+      delegate_to: localhost
+      become: true
+      register: verify_remote_log
+      changed_when: false
+      until: verify_remote_log.rc == 0
+      retries: 15
+      delay: 2
+      when: cis_verify_remote_log | bool
+
+    - name: Display application verification result
+      ansible.builtin.debug:
+        msg:
+          - "SSH and sudo: PASS"
+          - "Docker runtime: PASS"
+          - "Nginx HTTP: {{ verify_http.status }} - PASS"
+          - "Container internet: {{ 'PASS' if cis_verify_internet | bool else 'SKIPPED' }}"
+          - "Journald logging: PASS"
+          - "Mutual TLS connection: PASS"
+          - "Remote logging: {{ 'PASS' if cis_verify_remote_log | bool else 'SKIPPED' }}"
+          - "Verification marker: {{ verify_marker.stdout }}"

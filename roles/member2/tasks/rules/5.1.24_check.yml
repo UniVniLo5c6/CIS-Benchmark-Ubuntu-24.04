@@ -1,0 +1,35 @@
+---
+- name: "5.1.24 | Check sshd ListenAddress"
+  ansible.builtin.script:
+    cmd: "{{ role_path }}/files/audit/5.1.24.sh"
+    executable: /bin/bash
+  become: true
+  environment:
+    CIS_SSHD_LISTEN_ADDRESS: >-
+      {{ member2_sshd_listen_address | default('') }}
+    CIS_SSHD_LISTEN_PORT: >-
+      {{ member2_sshd_listen_port | default(22) }}
+  register: rule_5_1_24_check
+  changed_when: false
+  failed_when: false
+
+- name: "5.1.24 | Extract actual value"
+  ansible.builtin.set_fact:
+    rule_5_1_24_actual_value: >-
+      {{
+        rule_5_1_24_check.stdout
+        | default('')
+        | trim
+        | default('N/A', true)
+      }}
+
+- name: "5.1.24 | Evaluate CIS compliance"
+  ansible.builtin.set_fact:
+    rule_5_1_24_status: >-
+      {{
+        'PASS'
+        if rule_5_1_24_check.rc | default(-1) == 0
+        else 'FAIL'
+        if rule_5_1_24_check.rc | default(-1) == 1
+        else 'ERROR'
+      }}

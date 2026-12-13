@@ -1,0 +1,8 @@
+---
+cis_application_setup_approved: false
+
+cis_nginx_image: nginx:stable-alpine
+cis_nginx_name: cis-nginx
+cis_nginx_address: "127.0.0.1"
+cis_nginx_port: 8080
+cis_nginx_config_dir: /etc/cis-nginx

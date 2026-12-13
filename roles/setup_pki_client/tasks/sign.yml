@@ -1,0 +1,90 @@
+---
+- name: Create client signing directory on controller
+  ansible.builtin.file:
+    path: "{{ cis_pki_client_sign_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  delegate_to: localhost
+  become: true
+
+- name: Transfer victim CSR to controller
+  ansible.builtin.copy:
+    content: "{{ cis_client_csr.content | b64decode }}"
+    dest: "{{ cis_pki_client_sign_dir }}/victim.csr"
+    owner: root
+    group: root
+    mode: '0600'
+  delegate_to: localhost
+  become: true
+
+- name: Generate client certificate extensions
+  ansible.builtin.copy:
+    dest: "{{ cis_pki_client_sign_dir }}/victim.ext"
+    owner: root
+    group: root
+    mode: '0600'
+    content: |
+      basicConstraints = critical,CA:FALSE
+      keyUsage = critical,digitalSignature,keyEncipherment
+      extendedKeyUsage = clientAuth
+      subjectAltName = DNS:{{ cis_pki_client_name }},IP:{{ cis_pki_client_ip }}
+  delegate_to: localhost
+  become: true
+
+- name: Sign victim certificate using CA
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -req
+      - -sha256
+      - -in
+      - "{{ cis_pki_client_sign_dir }}/victim.csr"
+      - -CA
+      - "{{ cis_pki_dir }}/ca.crt"
+      - -CAkey
+      - "{{ cis_pki_dir }}/ca.key"
+      - -CAcreateserial
+      - -out
+      - "{{ cis_pki_client_sign_dir }}/victim.crt"
+      - -days
+      - "{{ cis_pki_cert_days | string }}"
+      - -extfile
+      - "{{ cis_pki_client_sign_dir }}/victim.ext"
+    creates: "{{ cis_pki_client_sign_dir }}/victim.crt"
+  delegate_to: localhost
+  become: true
+
+- name: Verify signed client certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - verify
+      - -CAfile
+      - "{{ cis_pki_dir }}/ca.crt"
+      - -purpose
+      - sslclient
+      - -verify_hostname
+      - "{{ cis_pki_client_name }}"
+      - -verify_ip
+      - "{{ cis_pki_client_ip }}"
+      - "{{ cis_pki_client_sign_dir }}/victim.crt"
+  delegate_to: localhost
+  become: true
+  changed_when: false
+
+- name: Read signed client certificate
+  ansible.builtin.slurp:
+    src: "{{ cis_pki_client_sign_dir }}/victim.crt"
+  delegate_to: localhost
+  become: true
+  register: cis_signed_client_cert
+
+- name: Read CA certificate
+  ansible.builtin.slurp:
+    src: "{{ cis_pki_dir }}/ca.crt"
+  delegate_to: localhost
+  become: true
+  register: cis_ca_cert

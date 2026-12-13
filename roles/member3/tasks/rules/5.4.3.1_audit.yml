@@ -1,0 +1,9 @@
+---
+- name: Check CIS 5.4.3.1
+  ansible.builtin.include_tasks:
+    file: 5.4.3.1_check.yml
+
+- name: Report CIS 5.4.3.1
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report

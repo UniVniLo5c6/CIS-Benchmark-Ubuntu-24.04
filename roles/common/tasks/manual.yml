@@ -1,0 +1,43 @@
+---
+- name: Load manual assessment results
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../roles/{{ cis_member }}/vars/{{ cis_manual_results_file | default('manual_results.yml') }}"
+    name: cis_manual_data
+
+- name: Extract manual results
+  ansible.builtin.set_fact:
+    cis_manual_entries: >-
+      {{
+        cis_manual_data[cis_member ~ '_manual_results']
+        | dict2items
+      }}
+
+- name: Validate manual results
+  ansible.builtin.assert:
+    that:
+      - manual_rule.value in ['PASS', 'FAIL', 'ERROR', 'PENDING']
+    fail_msg: "Invalid manual status for {{ manual_rule.key }}"
+  loop: "{{ cis_manual_entries }}"
+  loop_control:
+    loop_var: manual_rule
+
+- name: Store manual results
+  ansible.builtin.set_fact:
+    cis_results: >-
+      {{
+        cis_results + [{
+          'id': manual_rule.key,
+          'type': 'Manual',
+          'status': manual_rule.value
+        }]
+      }}
+  loop: "{{ cis_manual_entries }}"
+  loop_control:
+    loop_var: manual_rule
+
+- name: Display CIS manual result
+  ansible.builtin.debug:
+    msg: "[{{ manual_rule.value }}] {{ manual_rule.key }}"
+  loop: "{{ cis_manual_entries }}"
+  loop_control:
+    loop_var: manual_rule

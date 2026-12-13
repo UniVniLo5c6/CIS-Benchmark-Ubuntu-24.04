@@ -1,0 +1,15 @@
+---
+- name: Validate application deployment target
+  ansible.builtin.assert:
+    that:
+      - cis_application_setup_approved | bool
+      - groups['victim'] | length == 1
+      - ansible_distribution == 'Ubuntu'
+      - ansible_distribution_version == '24.04'
+    fail_msg: "Application deployment is not approved or target is invalid."
+
+- name: Prepare Docker
+  ansible.builtin.import_tasks: docker.yml
+
+- name: Deploy Nginx application
+  ansible.builtin.import_tasks: nginx.yml

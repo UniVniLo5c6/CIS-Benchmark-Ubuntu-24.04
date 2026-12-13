@@ -1,0 +1,19 @@
+---
+- name: Prepare CIS Benchmark PKI on Controller
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+
+  roles:
+    - setup_pki
+
+- name: Prepare CIS Benchmark PKI on Victim
+  hosts: victim
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+
+  roles:
+    - setup_pki_client

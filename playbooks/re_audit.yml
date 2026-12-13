@@ -1,0 +1,3 @@
+---
+- name: Re-audit CIS Benchmark
+  ansible.builtin.import_playbook: audit.yml

@@ -1,0 +1,4 @@
+---
+- name: Initialize CIS report
+  ansible.builtin.set_fact:
+    cis_results: []

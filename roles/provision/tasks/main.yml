@@ -1,0 +1,56 @@
+---
+- name: Validate MY_PUBLIC_IP
+  ansible.builtin.assert:
+    that:
+      - lookup('env', 'MY_PUBLIC_IP') is match('^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])[.]){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')
+    fail_msg: "MY_PUBLIC_IP is missing or invalid."
+    success_msg: "MY_PUBLIC_IP is valid."
+
+- name: Verify AWS credentials
+  amazon.aws.aws_caller_info:
+    region: "{{ aws_region }}"
+  register: aws_identity
+
+- name: Find Ubuntu 24.04 LTS AMI
+  amazon.aws.ec2_ami_info:
+    region: "{{ aws_region }}"
+    owners:
+      - "{{ ubuntu_ami_owner }}"
+    filters:
+      name: "{{ ubuntu_ami_name }}"
+      state: available
+      architecture: x86_64
+  register: ubuntu_images
+
+- name: Verify AMI availability
+  ansible.builtin.assert:
+    that:
+      - ubuntu_images.images | length > 0
+    fail_msg: "No suitable Ubuntu AMI found."
+
+- name: Select latest Ubuntu AMI
+  ansible.builtin.set_fact:
+    selected_ami: >-
+      {{ ubuntu_images.images
+         | sort(attribute='creation_date', reverse=true)
+         | first }}
+
+- name: Display infrastructure information
+  ansible.builtin.debug:
+    msg:
+      - "Region: {{ aws_region }}"
+      - "VPC: {{ aws_vpc_id }}"
+      - "Subnet: {{ aws_subnet_id }}"
+      - "Key Pair: {{ aws_key_name }}"
+      - "AMI ID: {{ selected_ami.image_id }}"
+      - "AMI Name: {{ selected_ami.name }}"
+      - "Allowed SSH: {{ ssh_allowed_cidrs }}"
+
+- name: Configure Security Group
+  ansible.builtin.import_tasks: security_group.yml
+
+- name: Provision EC2 instances
+  ansible.builtin.import_tasks: ec2.yml
+
+- name: Generate inventory
+  ansible.builtin.import_tasks: inventory.yml

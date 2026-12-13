@@ -1,0 +1,7 @@
+---
+member2_ufw_outgoing_approved: false
+
+# CIS 5.1.24
+member2_sshd_listen_address: "172.31.93.179"
+member2_sshd_listen_port: 22
+member2_sshd_listen_approved: false
