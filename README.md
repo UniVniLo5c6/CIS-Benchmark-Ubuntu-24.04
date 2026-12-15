@@ -1,921 +1,136 @@
-# CIS Benchmark Automation — Unified Project
+# CIS Ubuntu 24.04 — Bash assessment
 
-Tự động hóa Audit, Remediation và Re-audit theo **CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0** bằng Ansible trên AWS Academy Learner Lab.
+Môi trường Bash để audit/re-audit 28 mục đã chọn của repo gốc, sửa 20 mục Automated có kiểm soát, và thu minh chứng cho 8 mục Manual. Kết quả được in ra console và lưu CSV. Không cần Ansible để chạy đường đánh giá mới; Python 3 standard library hỗ trợ CSV, metadata và một số parser, không cần pip.
 
-> [!IMPORTANT]
-> Project có 28 chỉ tiêu được chọn, không phải toàn bộ CIS Benchmark. Workflow CIS đã vượt qua Smoke Test trên Victim Test đã được harden. Quy trình Provision và Setup tích hợp trên EC2 sạch vẫn cần kiểm thử thực tế. Không chạy các lệnh Setup hoặc Destroy trên môi trường Development/Smoke đang sử dụng.
+Phạm vi lấy từ upstream `0dfd3fe`. Giữ các mục Member 1 **1.1.1.1, 1.1.2.2.4, 1.2.1.2, 1.2.1.4, 1.5.7**; không thay bằng danh sách khác của repo NT542. Đây là refactor và tăng kiểm tra hợp đồng dữ liệu, chưa phải chứng nhận cả 28 mục khớp toàn bộ CIS Benchmark.
 
-## Mục lục
-
-- [1. Phạm vi](#1-phạm-vi)
-- [2. Kiến trúc](#2-kiến-trúc)
-- [3. Cấu trúc project](#3-cấu-trúc-project)
-- [4. Yêu cầu môi trường](#4-yêu-cầu-môi-trường)
-- [5. Cài đặt và Bootstrap](#5-cài-đặt-và-bootstrap)
-- [6. Cấu hình local](#6-cấu-hình-local)
-- [7. Quản lý hạ tầng AWS](#7-quản-lý-hạ-tầng-aws)
-- [8. Setup ứng dụng và logging](#8-setup-ứng-dụng-và-logging)
-- [9. Workflow CIS](#9-workflow-cis)
-- [10. Manual Assessment](#10-manual-assessment)
-- [11. Hướng dẫn thành viên](#11-hướng-dẫn-thành-viên)
-- [12. Git Workflow](#12-git-workflow)
-- [13. Quy ước phát triển và bảo mật](#13-quy-ước-phát-triển-và-bảo-mật)
-- [14. Kết quả kiểm thử](#14-kết-quả-kiểm-thử)
-- [15. Khôi phục phiên AWS](#15-khôi-phục-phiên-aws)
-- [16. Troubleshooting](#16-troubleshooting)
-
-## 1. Phạm vi
-
-| Nội dung | Giá trị |
-|---|---|
-| Benchmark | CIS Ubuntu Linux 24.04 LTS v2.0.0 |
-| Thành viên | 4 |
-| Chỉ tiêu được chọn | 28 |
-| Automated | 20 (5 mỗi thành viên) |
-| Manual | 8 (2 mỗi thành viên) |
-| Mục tiêu Final | 28/28 PASS, có minh chứng kiểm tra |
-
-| Thành viên | Nhóm chức năng | Automated rule ID | Manual rule ID |
-|---|---|---|---|
-| Member 1 | Baseline | 1.1.1.1, 1.1.2.2.4, 1.2.1.2, 1.2.1.4, 1.5.7 | 1.2.2.1, 6.2.3.30 |
-| Member 2 | Network / Remote Access | 3.3.1.1, 3.3.1.2, 3.3.1.3, 4.1.4, 5.1.24 | 2.1.4, 3.1.1 |
-| Member 3 | File / Account | 5.4.3.1, 5.4.3.2, 7.1.1, 7.1.2, 7.1.3 | 7.1.13, 1.1.1.11 |
-| Member 4 | Logging | 6.1.1.1.1, 6.1.2.1, 6.1.2.2, 6.1.2.8, 6.1.2.9 | 6.1.1.1.4, 6.1.1.1.5 |
-
-Yêu cầu phân bổ 5 Basic / 2 Advanced mỗi thành viên cần được đối chiếu lại với profile Level 1 / Level 2 và yêu cầu của giảng viên; không coi bảng trên là minh chứng đã đạt phân bổ đó.
-
-## 2. Kiến trúc
-
-```mermaid
-flowchart TD
-    G[GitHub private repository]
-    M[Máy cá nhân các thành viên]
-    L[Local Ubuntu / WSL - quản lý AWS]
-    A[AWS API]
-    C[EC2 Controller - Ansible / TLS receiver]
-    V[EC2 Victim - Ubuntu 24.04 / Docker / Nginx]
-    G --> M
-    G --> L
-    L -->|AWS API| A
-    L -->|SSH public IP / phân phối source| C
-    M -.->|SSH sau khi được cấp quyền| C
-    C -->|SSH private IP TCP 22| V
-    V -->|TLS Syslog TCP 6514| C
-```
-
-- **Local (WSL/Ubuntu):** quản lý hạ tầng AWS, source code, Git và phân phối code lên Controller.
-- **Controller:** thực thi Ansible CIS qua private IP của Victim; nhận log TLS. Source mặc định tại `~/projects/cis-benchmark-unified`.
-- **Victim:** đối tượng CIS, chạy Docker/Nginx. Nginx phục vụ HTTP trên `127.0.0.1:8080`; không yêu cầu mở cổng HTTP public.
-- **GitHub:** lưu source code dùng chung. Git không tự động triển khai code lên Controller. Cần trưởng nhóm điều phối việc phân phối và phiên bản chạy.
-- Thành viên phát triển trên máy cá nhân; thực thi CIS trên Controller sau khi được cấp quyền. Cơ chế tài khoản riêng và đồng bộ cho cả nhóm chưa được kiểm thử; không mặc định bốn người đã có quyền truy cập.
-
-Hạ tầng dự kiến gồm hai EC2 Ubuntu 24.04 LTS, `t3.small`, ổ 20 GiB gp3, region `us-east-1`. Victim Test là máy bổ sung dùng cho Development/Smoke, không phải máy Final sạch.
-
-## 3. Cấu trúc project
+## Cấu trúc
 
 ```text
-cis-benchmark-unified/
-├── README.md
-├── .gitignore
-├── ansible.cfg
-├── requirements.txt
-├── requirements.yml
-├── callback_plugins/cis_report.py
-├── group_vars/aws.yml.example
-├── host_vars/
-├── inventory/hosts.ini.example
-├── playbooks/
-│   ├── provision.yml
-│   ├── update_security_group.yml
-│   ├── destroy.yml
-│   ├── setup_victim.yml
-│   ├── setup_controller.yml
-│   ├── setup_application.yml
-│   ├── setup_pki.yml
-│   ├── setup_logging.yml
-│   ├── setup_firewall.yml
-│   ├── audit.yml
-│   ├── remediation.yml
-│   ├── re_audit.yml
-│   └── verify_application.yml
-├── roles/
-│   ├── common/
-│   ├── member1/ ... member4/
-│   ├── provision/
-│   ├── setup_controller/
-│   ├── setup_victim/
-│   ├── setup_application/
-│   ├── setup_firewall/
-│   ├── setup_pki/
-│   ├── setup_pki_client/
-│   └── setup_logging/
-├── scripts/
-│   ├── bootstrap.sh
-│   ├── cis_commands.sh
-│   ├── cis_controller_commands.sh
-│   ├── init_manual_results.py
-│   └── network_info.sh
-└── reports/
+defaults/       Giá trị mong đợi, cấu hình lab mẫu, reference và nguồn
+audit/          20 script kiểm tra + 8 script thu minh chứng Manual
+remediation/    20 script sửa Automated, có guard khi chạy trực tiếp
+wrappers/       audit, reaudit, remediate, review, summary, confirm
+lib/            Điều phối dùng chung, parser, CSV và ràng buộc minh chứng
+tests/          Fixture/offline regression tests
+reports/        Một thư mục riêng cho mỗi lượt chạy, không commit
+legacy/ansible/ Bản Ansible gốc để truy nguồn; không nằm trên đường chạy mới
 ```
 
-`group_vars/aws.yml`, `inventory/hosts.ini`, file Manual kết quả, log và code Development riêng là dữ liệu local, không phải source cần commit. `setup_controller` phân phối tập con code CIS/Setup lên Controller và sinh Inventory, không yêu cầu clone GitHub trực tiếp trên EC2.
+Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, gọi engine và trả exit code; không nhét phép kiểm tra của từng rule vào wrapper. Re-audit gọi lại đúng script trong `audit/`, không có bản sao logic.
 
-## 4. Yêu cầu môi trường
+## Chuẩn bị
 
-| Thành phần | Phiên bản / yêu cầu |
-|---|---|
-| Local | Ubuntu 22.04 LTS (WSL2, VM, dual boot hoặc native) |
-| Local Python | 3.10 |
-| EC2 | Ubuntu 24.04 LTS |
-| Ansible Core | 2.17.14 |
-| amazon.aws | 9.5.2 |
-| boto3 / botocore | 1.44.12 / 1.44.12 |
-| AWS CLI | Cài sẵn và truy cập được bằng lệnh `aws` |
-| SSH | OpenSSH, xác minh host key |
-
-Các phiên bản được giữ để đồng nhất môi trường lab; Ansible Core 2.17 là nhánh cũ không còn được hỗ trợ. Không tự nâng phiên bản trong quá trình kiểm thử chung. Không dùng project lab này nguyên trạng cho production.
-
-## 5. Cài đặt và Bootstrap
-
-Nếu chưa có Ubuntu, có thể cài WSL2 từ PowerShell Administrator:
-
-```powershell
-wsl --install -d Ubuntu-22.04
-wsl -l -v
-```
-
-Trong Ubuntu:
+Chạy trên Ubuntu 24.04, Bash 4+ và Python 3. Các phép đo còn cần công cụ hệ thống tương ứng: `stat`, `findmnt`, `sysctl`, `systemctl`, `ss`, `apt-config`, `dpkg-query`, `modprobe`, `getfacl`, `auditctl`… Thiếu công cụ/quyền đọc phải là ERROR, không phải PASS.
 
 ```bash
-sudo apt update
-sudo apt install -y python3 python3-pip python3-venv git openssh-client curl ca-certificates tar tree nano
+cp defaults/lab.env.example defaults/lab.env
+chmod 600 defaults/lab.env
+# Sửa IP và tên TLS peer theo môi trường thật trước khi đánh giá network/SSH.
+bash tests/run.sh
 ```
 
-Cài AWS CLI theo hướng dẫn chính thức nếu máy quản lý AWS chưa có: <https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html>.
+`defaults/lab.env` là cấu hình Bash đáng tin cậy, không phải file dữ liệu nhận từ người khác. Loader từ chối cấu hình group/world writable hoặc không thuộc người chạy/root. Expected values được giữ riêng và không cho lab config ghi đè các biến `CIS_EXPECT_*`.
 
-Sau khi repo được tạo và cấp quyền, clone vào filesystem Linux (thay `REPOSITORY_URL` bằng URL thật):
+## Audit và đầu ra
 
 ```bash
-mkdir -p ~/projects
-cd ~/projects
-git clone REPOSITORY_URL cis-benchmark-unified
-cd cis-benchmark-unified
-mkdir -p ~/.venvs
-bash scripts/bootstrap.sh
-source ~/.venvs/ansible/bin/activate
-source scripts/cis_commands.sh
+bash wrappers/audit.sh --rule 7.1.3
+bash wrappers/audit.sh --member member3
+sudo bash wrappers/audit.sh
 ```
 
-Bootstrap kiểm tra dependency, tạo/tái sử dụng venv, cài Python requirements và Ansible collection, kiểm tra môi trường và 8 Manual template. Bootstrap chưa được kiểm thử từ một bản clone sạch. Có thể đặt `CIS_VENV` trước khi bootstrap/source helper để dùng venv riêng; mặc định `~/.venvs/ansible`.
+Audit có thể chạy không root khi dữ liệu cho phép; các collector cần quyền đặc biệt sẽ báo ERROR nếu không đọc được. Audit không sửa cấu hình, nhưng ghi kết quả/minh chứng trong thư mục reports. Có thể dùng `--reports-dir /path/private/reports`.
 
-```bash
-ansible --version
-ansible-galaxy collection list amazon.aws
-PAGER=cat ansible-config dump --only-changed
-```
-
-## 6. Cấu hình local
-
-### 6.1. AWS Credentials (người quản lý hạ tầng)
-
-Start Learner Lab, lấy credentials của phiên hiện tại qua AWS Details. Lưu bên ngoài repository:
-
-```bash
-mkdir -p ~/.aws
-chmod 700 ~/.aws
-nano ~/.aws/credentials
-chmod 600 ~/.aws/credentials
-```
-
-```ini
-[default]
-aws_access_key_id = YOUR_ACCESS_KEY
-aws_secret_access_key = YOUR_SECRET_KEY
-aws_session_token = YOUR_SESSION_TOKEN
-```
-
-Nếu shell đang giữ credentials cũ, bỏ các biến đó trước khi kiểm tra:
-
-```bash
-unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
-aws sts get-caller-identity
-aws ec2 describe-instances --region us-east-1 \
-  --query 'Reservations[].Instances[].[Tags[?Key==`Name`]|[0].Value,State.Name,PublicIpAddress,PrivateIpAddress]' \
-  --output table
-```
-
-STS thành công không đảm bảo có quyền EC2. Không chia sẻ credentials giữa các thành viên.
-
-### 6.2. SSH key
-
-Người quản lý dùng key phù hợp với EC2 key pair `vockey`, lưu tại `~/.ssh/cis-benchmark.pem` theo cấu hình hiện tại. Không tạo key mới rồi mặc định có thể dùng cho EC2 cũ.
-
-```bash
-chmod 700 ~/.ssh
-chmod 600 ~/.ssh/cis-benchmark.pem
-```
-
-Controller có key riêng `~/.ssh/cis-controller` để kết nối Victim, được role `setup_controller` thiết lập. Không tải private key này về máy thành viên. Kiểm tra host key qua nguồn tin cậy, không tắt host key checking.
-
-Khuyến nghị cấp public key riêng cho từng thành viên, không phân phối chung private key. Cấu hình quyền thành viên cần được trưởng nhóm hoàn tất trước khi sử dụng.
-
-### 6.3. AWS variables và Inventory
-
-```bash
-cp -n group_vars/aws.yml.example group_vars/aws.yml
-chmod 600 group_vars/aws.yml
-nano group_vars/aws.yml
-```
-
-Điền VPC ID, Subnet ID, VPC CIDR, AZ phù hợp, region, key pair và các tham số hạ tầng. Mặc định tên `cis-controller`, `cis-victim`, project tag `cis-benchmark`; `network_info.sh` hiện sử dụng cố định các tên này và `us-east-1`. Nếu thay tên/region, phải đồng bộ helper trước khi dùng.
-
-Khi Provision, Inventory local được sinh tự động. Khi dùng hạ tầng đã tồn tại, có thể dùng Inventory local đã xác minh hoặc điền các placeholder private IP trong mẫu:
-
-```bash
-cp -n inventory/hosts.ini.example inventory/hosts.ini
-chmod 600 inventory/hosts.ini
-nano inventory/hosts.ini
-```
-
-Inventory local dùng public IP để quản lý EC2; Inventory Controller dùng private IP của Victim. Không copy Inventory local sang Controller để chạy CIS.
-
-Với hạ tầng đã chạy, load helper và cập nhật IP:
-
-```bash
-source scripts/cis_commands.sh
-source scripts/network_info.sh
-ansible-inventory -i inventory/hosts.ini --graph
-ansible -i inventory/hosts.ini controller -m debug -a 'var=ansible_host'
-ansible -i inventory/hosts.ini controller -m ping
-```
-
-Kiểm tra private IP/instance ID với AWS trước khi dùng Inventory cũ. Inventory sinh từ Provision có public IP dự phòng, vì vậy phải cập nhật biến IP mỗi phiên; không dựa vào IP cũ. Không yêu cầu WSL kết nối trực tiếp vào Victim đã harden.
-
-## 7. Quản lý hạ tầng AWS
-
-> [!WARNING]
-> Các thao tác Provision, cập nhật SG, Setup và Destroy do người quản lý thực hiện. Không chạy Provision lên project đang có Victim đã harden: code có thể tái sử dụng EC2 cùng tên/tag và gọi các role Setup. Fresh Deployment phải được cô lập, xác minh target, tài nguyên và chi phí trước khi thực hiện.
-
-### 7.1. Provision (quy trình cần kiểm thử trên môi trường sạch)
-
-Từ local, cấu hình AWS variables, credentials và key trước. Chuẩn bị Inventory cho môi trường mới theo hướng dẫn của người quản lý; xác minh lựa chọn VPC/subnet/AMI và không dùng nhầm tài nguyên Development.
-
-```bash
-export MY_PUBLIC_IP=$(curl -4fsS --max-time 10 https://api.ipify.org)
-echo "$MY_PUBLIC_IP"
-ansible-playbook playbooks/provision.yml
-```
-
-Provision xác thực quyền, chọn AMI Ubuntu 24.04, cấu hình Security Group, tạo/tái sử dụng EC2, sinh Inventory, chờ SSH, gọi `setup_victim.yml` và `setup_controller.yml`, kiểm tra ping/sudo. Cần xác minh SSH host key khi kết nối EC2 mới. Provision **không** tự chạy Setup Application, PKI, Logging, Firewall hay CIS remediation.
-
-Các entrypoint Setup hạ tầng độc lập (local, chỉ chạy sau khi xác nhận đích phù hợp): `playbooks/setup_victim.yml` và `playbooks/setup_controller.yml`. Setup Controller phân phối code, sinh cấu hình Ansible/Inventory và thiết lập SSH tới Victim. Chưa có quy trình cập nhật source thường xuyên cho cả nhóm được kiểm thử; không dùng lại Setup Controller một cách tùy tiện để cập nhật code trên hệ thống đã harden.
-
-### 7.2. Cập nhật Security Group
-
-Với hạ tầng hiện có:
-
-```bash
-source scripts/cis_commands.sh
-cis-refresh
-cis-connect
-```
-
-`cis-refresh` kiểm tra STS, lấy Public IP hiện tại và gọi `update_security_group.yml`; không tự kiểm tra ping Controller. `cis-connect` SSH vào Controller. SG sử dụng `purge_rules: false`, giữ rule cũ khi thêm rule mới. SSH từ local dùng CIDR được cho phép; TCP 22 và 6514 nội bộ giữa EC2 cùng SG. Không mở SSH cho toàn Internet. Public IP cũ phải được rà soát và thu hồi có kiểm soát để không ảnh hưởng thành viên đang làm việc.
-
-### 7.3. Destroy
-
-`playbooks/destroy.yml` là chức năng phá hủy tài nguyên độc lập, không nằm trong workflow Audit/Remediation. Chỉ người quản lý được chạy sau khi xác minh danh sách tài nguyên, backup và được cả nhóm đồng ý. Không chạy để khôi phục kết nối, dừng phiên làm việc hay giải quyết lỗi credentials.
-
-## 8. Setup ứng dụng và logging
-
-> [!WARNING]
-> Đây là runbook dự kiến cho Victim/Controller sạch. Các role đã qua kiểm tra cú pháp và đóng gói nhưng chưa qua Fresh Deployment Test. Không chạy khối lệnh này trên Victim Test hoặc Controller đang phục vụ Development. Trước mỗi bước kiểm tra target, backup, quyền SSH và kết quả bước trước. Các biến `*_approved` mặc định false; chỉ bật khi thực sự phê duyệt thao tác tương ứng.
-
-### 8.1. Chuẩn bị Controller
-
-SSH vào Controller đã được provision và kiểm tra, sau đó:
-
-```bash
-cd ~/projects/cis-benchmark-unified
-source ~/.venvs/ansible/bin/activate
-source scripts/cis_controller_commands.sh
-ansible-inventory -i inventory/hosts.ini --graph
-ansible -i inventory/hosts.ini victim -m ping
-ansible -i inventory/hosts.ini victim -b -m command -a whoami
-```
-
-Đặt `CIS_TARGET` và `CIS_TARGET_IP` theo đúng tên inventory/private IP đã kiểm chứng; ví dụ với Victim chính:
-
-```bash
-export CIS_TARGET=cis-victim
-export CIS_TARGET_IP=REPLACE_WITH_VERIFIED_PRIVATE_IP
-```
-
-Không dùng giá trị placeholder hoặc IP của Victim Test cho Final. Kiểm tra biến `member4_tls_target`, `member4_tls_peer`, `member4_tls_port` và `member2_sshd_listen_address` trong Inventory Controller. Nhóm `victim` chỉ được chứa một host.
-
-### 8.2. Application
-
-```bash
-ansible-playbook -i inventory/hosts.ini playbooks/setup_application.yml \
-  -e cis_application_setup_approved=true
-```
-
-Role dự kiến cài Docker, cấu hình `ip-forward: false` cho Docker daemon, tạo Nginx container `cis-nginx` dùng host network, restart `unless-stopped`, log driver journald và HTTP localhost 8080. Image `nginx:stable-alpine` là tag có thể thay đổi; cần ghi image digest thực tế khi kiểm thử Final.
-
-### 8.3. PKI và Logging Receiver
-
-```bash
-ansible-playbook -i inventory/hosts.ini playbooks/setup_pki.yml \
-  -e cis_pki_setup_approved=true
-```
-
-```bash
-ansible-playbook -i inventory/hosts.ini playbooks/setup_logging.yml \
-  -e cis_logging_setup_approved=true
-```
-
-PKI tạo CA/server certificate trên Controller và client key trên Victim, ký CSR trên Controller. Logging cấu hình TLS receiver trên Controller, chuẩn bị quyền/AppArmor trên Victim. Các playbook này có nhiều play (localhost và victim), không dùng `--limit` chỉ Victim vì có thể bỏ qua bước localhost.
-
-CA/key lab được lưu local dưới `/etc/cis-log-pki` và `/etc/rsyslog-tls`; không commit. TLS receiver dùng TCP 6514, kiểm tra tên peer; log nhận tại `/var/log/cis-remote/nginx.log`. Forwarder CIS trên Victim được cấu hình trong remediation Member 4, không phải Setup Logging Receiver. Cần kiểm thử vòng đời cert/khóa nếu thay máy hoặc IP; không tự tái sử dụng PKI cũ.
-
-### 8.4. Firewall
-
-Xác minh DNS resolver thực tế của Victim, controller private IP và SSH trước. Thay `VERIFIED_DNS_IPV4` trong lệnh bằng địa chỉ DNS đã kiểm tra. Không sao chép IP từ máy khác.
-
-```bash
-ansible-playbook -i inventory/hosts.ini playbooks/setup_firewall.yml \
-  -e cis_firewall_setup_approved=true \
-  -e cis_ufw_dns_server=VERIFIED_DNS_IPV4
-```
-
-Role chuẩn bị rule cho SSH từ Controller, TLS tới Controller, DNS, HTTP/HTTPS, NTP và DHCP. Mặc định không bật UFW nếu chưa phê duyệt. Khi đã xác nhận rule và đường quản trị private, người quản lý có thể chạy lại với thêm `-e cis_ufw_enable_approved=true`. Role có cơ chế rollback timer trong nhánh kích hoạt; vẫn cần kiểm tra trên môi trường sạch và có phương án truy cập khẩn cấp. Chính sách outgoing deny/reject là chỉ tiêu Member 2, không mặc định đã đạt sau Setup.
-
-### 8.5. Initial Verification
-
-```bash
-cis-verify initial
-```
-
-Kiểm tra SSH/sudo, Docker, Internet, HTTP, local journal và TLS handshake. Bỏ kiểm tra marker nhận log từ xa ở giai đoạn initial vì forwarder có thể chưa được remediation. Nếu bất kỳ bước Setup/Verification nào thất bại, dừng, đọc log và sửa lỗi trước Audit.
-
-## 9. Workflow CIS
-
-```mermaid
-flowchart TD
-    A[Setup / Initial Verification] --> B[Audit]
-    B --> C[Remediation Automated]
-    C --> D[Manual Assessment / xử lý thủ công]
-    D --> E[Re-audit]
-    E --> F[Final Application Verification]
-    F --> G[Final report]
-```
-
-Các lệnh sau chạy trên **Controller**, không chạy từ WSL. Load đúng `scripts/cis_controller_commands.sh`, cấu hình `CIS_TARGET` / `CIS_TARGET_IP` và xác minh inventory. Helper kiểm tra nhóm victim đúng một host, private IP khớp và địa chỉ TLS target thuộc máy đang chạy.
-
-### 9.1. Audit
-
-```bash
-mkdir -p reports/run
-(
-    set -o pipefail
-    cis-audit all 2>&1 | tee reports/run/audit.log
-)
-```
-
-Kiểm tra Summary và từng rule; không dựa riêng vào exit code hoặc nhãn PASS ở bước khởi tạo. Nếu có ERROR, xử lý lỗi trước khi remediation. Manual chưa đánh giá phải là PENDING.
-
-### 9.2. Remediation
-
-```bash
-(
-    set -o pipefail
-    cis-remediate all 2>&1 | tee reports/run/remediation.log
-)
-```
-
-Thứ tự toàn nhóm: Member 1 → Member 3 → Member 4 → Member 2. Rule đã PASS dự kiến SKIP. Với rule FAIL cần review thay đổi, điều kiện phụ thuộc, backup và phê duyệt các rule có tác động đến SSH, Firewall hoặc TLS.
-
-Các biến phê duyệt của helper (mặc định false):
-
-| Biến môi trường | Cho phép remediation |
-|---|---|
-| `CIS_APPROVE_TLS=true` | rsyslog forwarding dùng gtls (Member 4) |
-| `CIS_APPROVE_UFW=true` | UFW outgoing default (Member 2) |
-| `CIS_APPROVE_SSH=true` | SSH ListenAddress (Member 2) |
-
-Chỉ bật cho lệnh đã được review. Ví dụ cú pháp chạy Member 4 với phê duyệt TLS cho phiên lệnh đó: `CIS_APPROVE_TLS=true cis-remediate member4`. Không bật đồng loạt nếu chưa xác minh điều kiện an toàn. Không chạy nhiều Remediation đồng thời trên một Victim.
-
-### 9.3. Re-audit và Final Verification
-
-Sau khi xử lý các rule và cập nhật Manual Assessment có minh chứng:
-
-```bash
-(
-    set -o pipefail
-    cis-reaudit all 2>&1 | tee reports/run/re_audit.log
-)
-```
-
-```bash
-(
-    set -o pipefail
-    cis-verify final 2>&1 | tee reports/run/verification.log
-)
-```
-
-Final Verification kiểm tra SSH/sudo, Docker, Nginx HTTP 200, container Internet, journald, TLS và marker log thực sự đến Controller. So sánh Audit/Re-audit theo kết quả rule và Summary, không chỉ so sánh exit code.
-
-Mục tiêu Final là 28/28 PASS **có bằng chứng**, không sửa báo cáo hoặc gán PASS để đạt số liệu. Nếu tạo drift có chủ đích trong lab để demo nhánh FAIL → FIXED, ghi rõ là drift thử nghiệm, không dùng dữ liệu đó như trạng thái mặc định của AMI.
-
-## 10. Manual Assessment
-
-Helper tạo một file local cho mỗi member theo tên target và private IP:
+Console hiển thị đường dẫn RUN_DIR. Ví dụ bố cục:
 
 ```text
-roles/memberX/vars/manual_results.<CIS_TARGET>.<CIS_TARGET_IP>.yml
+reports/<UTC-pid-random>/
+  metadata.json       Host ID, action, danh sách mục, commit, dirty/tree hash, definition hash
+  results.csv         run_id,host_id,host,action,member,id,type,status,actual,expected,reason,evidence,evidence_sha256
+  evidence/<ID>.txt   Dữ liệu thật, không chỉnh để làm đẹp kết quả
+  stderr/<ID>.log    Chẩn đoán thực thi
+  reviews.csv         Chỉ có sau khi người duyệt ghi quyết định Manual
+  comparison.csv      Chỉ có ở lượt re-audit
 ```
 
-Template `roles/memberX/vars/manual_results.yml.example` chứa hai rule PENDING. Script `init_manual_results.py` kiểm tra đủ template và không ghi đè file kết quả đã có (`PRESERVED`).
+CSV được ghi atomic, escape dấu phẩy/ngoặc kép/xuống dòng bằng thư viện CSV; file 0600 và thư mục run 0700. Console rút gọn dòng dài; evidence giữ toàn bộ output. `Complete: true` nói đủ bản ghi, không đồng nghĩa mọi mục PASS.
 
-```bash
-python scripts/init_manual_results.py --check
-```
+## PASS, FAIL và mã thoát
 
-Mỗi member kiểm tra rule theo tài liệu CIS, ghi minh chứng và cập nhật đúng trường trong YAML hiện có. Không tự tạo cấu trúc khác với template. Dùng PASS khi có bằng chứng đạt, FAIL khi không đạt, PENDING khi chưa đánh giá. Không dùng lại kết quả Manual cho máy khác. Tên/IP có thể trùng khi dựng lại EC2; vì thế phải xác minh instance ID và khởi tạo file kết quả mới khi thay máy (lưu bản cũ làm minh chứng riêng).
-
-File kết quả Manual và bằng chứng không commit. Gọi playbook Audit trực tiếp mà không truyền file Manual phù hợp có thể lỗi; sử dụng helper là cách chuẩn.
-
-## 11. Hướng dẫn thành viên
-
-| Thành viên | Thư mục phụ trách |
+| Trạng thái | Ý nghĩa |
 |---|---|
-| Member 1 | `roles/member1/` |
-| Member 2 | `roles/member2/` |
-| Member 3 | `roles/member3/` |
-| Member 4 | `roles/member4/` |
+| PASS | Phép kiểm tra đọc được dữ liệu và đạt điều kiện đã triển khai |
+| FAIL | Phép kiểm tra kết luận không đạt |
+| ERROR | Không thực thi/đọc/đánh giá được; không được tự sửa như FAIL |
+| PENDING | Manual đã thu dữ liệu nhưng chưa có quyết định người duyệt |
+| NOT_APPLICABLE | Có tình huống cần xác minh phạm vi, không tự tính PASS |
+| ALREADY_COMPLIANT | Trước sửa đã đạt, không thay đổi |
+| SKIPPED | Chưa apply hoặc chưa phê duyệt thay đổi; không tính đạt |
+| FIXED / FAILED | Sau sửa đã đạt / vẫn không đạt |
+| PENDING_CONFIRMATION | Network post-check đạt nhưng còn chờ SSH mới và xác nhận rollback |
 
-Mỗi người clone repository, phát triển trên branch cá nhân, kiểm tra cú pháp và gửi pull request. Không cần AWS Credentials chỉ để sửa code hoặc thực hiện CIS trên Controller đã được cấp quyền. Khi chạy test phần cá nhân, sử dụng source phiên bản đã được điều phối trên Controller:
+Exit code của wrapper: **0** khi toàn bộ kết quả đã giải quyết đạt; **1** nếu có FAIL/FAILED; **2** nếu có ERROR, báo cáo hỏng/thiếu hoặc lỗi thực thi; **3** nếu còn PENDING/SKIPPED/NOT_APPLICABLE/PENDING_CONFIRMATION mà không có lỗi ưu tiên cao hơn. Không để lệnh xuất CSV ghi đè mã lỗi.
 
-```bash
-cis-audit member1
-cis-remediate member1
-cis-reaudit member1
-```
+Script audit Automated dùng rc 0/1/2; rc 4 dành cho applicability. Collector Manual trả 0 nghĩa là thu dữ liệu thành công, **không phải compliance PASS**; wrapper chuyển thành PENDING.
 
-Thay `member1` bằng `member2`, `member3` hoặc `member4`. Remediation chỉ chạy sau khi xem kết quả Audit và được điều phối; các biến phê duyệt xem mục 9. Member 2 và 4 phải phối hợp khi sửa firewall/TLS. Không tự ghi đè source trên Controller, không dùng chung key bí mật hoặc tự đổi target. Cơ chế đồng bộ source, quyền riêng và thử nghiệm từ clone cá nhân vẫn cần được nhóm xác nhận.
-
-## 12. Git Workflow
-
-Repo đề xuất private. Trưởng nhóm khởi tạo `main`, kiểm tra toàn bộ danh sách file trước commit và mời thành viên bằng tài khoản GitHub riêng. Chỉ đưa script/tài liệu có quyền phân phối lên repository, kể cả repository private.
-
-Sau khi repo và `main` đã tồn tại, ví dụ Member 1:
+## Manual: người đánh giá quyết định
 
 ```bash
-git switch main
-git pull --ff-only origin main
-git switch -c member1
+sudo bash wrappers/audit.sh --rule 6.2.3.30
+# Đọc evidence/6.2.3.30.txt, kiểm tra nội dung runtime/on-disk theo Benchmark.
+sudo bash wrappers/review.sh --run RUN_DIR --rule 6.2.3.30 \
+  --status PASS --reviewer 'Ho ten' --reason 'Ly do dua tren du lieu da doi chieu'
+sudo bash wrappers/summary.sh --run RUN_DIR
 ```
 
-Nếu branch đã tồn tại, dùng `git switch member1` hoặc checkout branch remote tương ứng. Sau khi sửa code:
+Thay RUN_DIR bằng đường dẫn thật vừa in trên console. Người duyệt phải đọc và chịu trách nhiệm về lý do; công cụ không chứng minh quyết định đó đúng. Review bị từ chối nếu sai host, evidence thay đổi, collector ERROR, mục không phải Manual hoặc đã có quyết định. Khi đánh giá lại, thu lượt mới thay vì sửa tệp cũ. Re-audit thu dữ liệu Manual mới và để PENDING; không tự sao chép PASS cũ sang trạng thái mới.
+
+## Re-audit
 
 ```bash
-git status
-git add roles/member1/
-git diff --cached
-git commit -m "feat(member1): update CIS rules"
-git push -u origin member1
+sudo bash wrappers/reaudit.sh --baseline RUN_DIR_AUDIT
 ```
 
-Tạo pull request vào `main`, review và chạy test trước merge. Không push trực tiếp lên `main` nếu chưa thống nhất. Cập nhật branch cá nhân bằng `git fetch origin` rồi `git merge origin/main` khi working tree sạch.
+Re-audit kế thừa đúng danh sách ID của baseline, đo lại rồi tạo comparison.csv. Baseline phải hoàn tất, cùng host, còn nguyên evidence và cùng definitions/config. Không chọn baseline tự động theo tên file hoặc giờ sửa; không ghi đè baseline.
 
-Trưởng nhóm kiểm soát phiên bản triển khai lên Controller, ghi commit ID với kết quả test. Git push không đồng nghĩa source trên Controller tự cập nhật.
-
-## 13. Quy ước phát triển và bảo mật
-
-- Role của mỗi member chứa defaults, tasks, script audit/remediation, Manual template. Giữ nguyên rule ID và chuẩn kết quả của `common`/`cis_report.py`.
-- Audit không sửa cấu hình mục tiêu; helper có thể tạo file Manual local. Không biến CIS FAIL thành lỗi dừng toàn bộ Audit. ERROR phải được điều tra.
-- Remediation kiểm tra trước khi sửa, kiểm tra lại sau khi sửa và SKIP nếu đã đạt. Không bỏ qua cơ chế approval/rollback để chạy cho nhanh.
-- `PASS`: đạt yêu cầu; `FAIL`: chưa đạt; `ERROR`: không xác định được; `PENDING`: chưa kiểm tra Manual; `SKIP`: không cần remediation; `FIXED`: remediation báo đã khắc phục, cần Re-audit xác nhận.
-- Không commit credentials, private key, TLS key/cert workspace, Inventory thật, AWS vars local, Manual kết quả, báo cáo, backup, venv, PDF benchmark hoặc archive/helper Development riêng. `.gitignore` không thay thế việc kiểm tra staged files; không chứa secret ngay cả trong lịch sử Git.
-- Không dùng `host_key_checking=False` hoặc vô hiệu hóa AWS SSL verification để bỏ qua lỗi.
-
-Kiểm tra cú pháp trước khi gửi thay đổi (cần đúng môi trường và cấu hình local nếu playbook yêu cầu):
+## Remediation
 
 ```bash
-for file in playbooks/*.yml; do
-    ansible-playbook "$file" --syntax-check || break
-done
+# Mặc định dry-run: có check trước, không sửa; SKIPPED và exit 3 là bình thường.
+sudo bash wrappers/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3
+
+# Thực sự apply trên đúng host đã có baseline:
+sudo bash wrappers/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3 --apply
 ```
+
+Pre-check PASS → ALREADY_COMPLIANT; pre-check ERROR → ERROR và không gọi fix. Chỉ pre-check FAIL mới được sửa. Sau sửa check lại; rc khác 0/1 vẫn là ERROR. Các mục Manual không nằm trong wrapper sửa tự động.
+
+File snapshot ở `/var/backups/cis-layout/<remediation-run>/<ID>/`. Các script gốc có thể tạo thêm backup riêng và in đường dẫn trong fix log. Không phải mọi thay đổi package/service/runtime đều có thể hoàn nguyên bằng cách chép file; README trong snapshot ghi rõ giới hạn. Không tự động restore hàng loạt khi chưa biết tác động.
+
+UFW/SSH/TLS yêu cầu riêng `--approve-firewall`, `--approve-ssh`, `--approve-tls`. Network sửa sau cùng. Đường standalone cho UFW bổ sung timer trước mọi thay đổi firewall; SSH giữ timer từ script gốc. Network preflight yêu cầu phiên SSH từ đúng Controller, đúng IP Victim, sshd config hợp lệ, DNS, Nginx HTTP 200 và mTLS hoạt động. Cần cài/setup lab trước; assessment không tự provision EC2.
+
+Ví dụ phê duyệt network sau khi đã xem tác động và cấu hình lab:
 
 ```bash
-bash -n scripts/cis_commands.sh
-bash -n scripts/cis_controller_commands.sh
-bash -n scripts/bootstrap.sh
-python scripts/init_manual_results.py --check
+sudo bash wrappers/remediate.sh --baseline RUN_DIR_AUDIT --rule 5.1.24 --apply --approve-ssh
+# Từ Controller mở một SSH session MỚI tới Victim, rồi:
+sudo bash wrappers/confirm.sh --run RUN_DIR_REMEDIATION
 ```
 
-Kiểm tra `bash -n` cho các script CIS đã sửa. Syntax Check không thay thế runtime test.
+Confirm từ chối cùng SSH session cũ, sai nguồn, timer đã chạy/hết hạn hoặc kiểm tra dịch vụ thất bại. Chỉ hủy timer của những mục pending thuộc run được chọn; sau đó cập nhật thành FIXED. Có timer không phải bằng chứng rollback đã được thử thành công; cần kiểm chứng live trên lab riêng.
 
-## 14. Kết quả kiểm thử
+## Bash, không phải POSIX sh
 
-### Unified Smoke Test — 14/12/2026 (giờ Việt Nam)
+Các file `.sh` này chủ động dùng Bash (`[[ ]]`, mảng, `BASH_SOURCE`, `mapfile`...). Chạy bằng `bash` hoặc executable shebang; không dùng `sh script.sh`. Việc chuyển POSIX không thuộc phiên refactor này theo lựa chọn người dùng.
 
-Thực hiện trên Victim Test đã harden, source hợp nhất được đóng gói và giải nén riêng trên Controller; không ghi đè Development.
+## Giới hạn và nguồn đối chiếu
 
-| Chỉ số | Audit | Re-audit |
-|---|---:|---:|
-| Total | 28 | 28 |
-| Automated | 20 | 20 |
-| Manual | 8 | 8 |
-| PASS | 20 | 20 |
-| FAIL | 0 | 0 |
-| ERROR | 0 | 0 |
-| PENDING | 8 | 8 |
-| Compliance (PASS / 28) | 71.43% | 71.43% |
+- `defaults/README.md` giải thích Expected / Ubuntu reference / example / note. Không lấy default Ubuntu làm điều kiện PASS.
+- Giá trị và danh mục được truy về bản gốc; chưa có bản Benchmark chính thức kèm theo để tái chứng nhận từng điều kiện/profile.
+- Parser TMOUT chỉ nhận cú pháp literal/unconditional được hỗ trợ; cấu hình phức tạp trả ERROR để xem lại, không tự đoán PASS.
+- TLS audit kiểm tra action gtls được nạp và syntax; không thay thế kiểm thử giao log end-to-end hay xác nhận peer/certificate runtime.
+- Unit test/fixture không thay thế chạy tích hợp trên EC2. Không chạy remediation thật để kiểm thử trên máy người dùng.
+- Ansible cũ đã lưu nguyên trong legacy để so sánh. Không dùng các lệnh và đường dẫn cũ như hướng dẫn cho assessment mới.
 
-Remediation: 20 SKIP, không có FIXED/ERROR được báo cáo. Kết quả trước/sau không đổi; file Manual mới được bảo toàn.
-
-Application Verification: SSH/sudo, Docker runtime, Nginx HTTP 200, container Internet, journald, TLS và remote logging đều PASS. Ansible recap: `ok=15 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0`.
-
-Bốn file log Smoke Test được lưu local tại `reports/smoke/`: `audit.log`, `remediation.log`, `re_audit.log`, `verification.log`. Không commit log gốc. Development trước hợp nhất cũng đã kiểm tra 20 Automated PASS; 2 Manual PASS thuộc Development, không chuyển sang Smoke Test.
-
-**Giới hạn:** Smoke Test xác nhận workflow CIS, target guard, Manual initialization, nhánh SKIP và ứng dụng trên máy đã harden. Chưa xác nhận tất cả nhánh FAIL → FIXED, bootstrap từ clone sạch, Provision/Setup tích hợp, toàn bộ tám Manual rule hay quy trình bốn thành viên. Không tuyên bố 100% CIS compliance.
-
-## 15. Khôi phục phiên AWS
-
-1. Start AWS Academy Learner Lab; kiểm tra Controller và Victim còn tồn tại, Running, đúng instance ID/private IP. Public IP có thể đổi.
-2. Cập nhật cả ba trường AWS credentials nếu hết hạn hoặc bị thu hồi; kiểm tra quyền EC2 thực tế.
-3. Từ local, tại project hợp nhất:
-
-```bash
-cd ~/projects/cis-benchmark-unified
-source ~/.venvs/ansible/bin/activate
-source scripts/cis_commands.sh
-cis-refresh
-cis-connect
-```
-
-4. Trên Controller, vào đúng project đang kiểm thử (thư mục Smoke riêng nếu chưa triển khai project chính), load helper, xác minh target/IP và kiểm tra ping Victim qua Inventory Controller. Ví dụ đường dẫn chính thức sau khi Setup Controller thành công: `~/projects/cis-benchmark-unified`.
-5. Có thể kiểm tra ứng dụng bằng `cis-verify final` trên hệ thống đã hoàn tất CIS. Không chạy lại Provision hoặc Setup chỉ vì Lab đã End/Start.
-
-Trước khi End Lab, thông báo cả nhóm, lưu log và source. Không Terminate EC2 hoặc chạy Destroy nếu cần tiếp tục phiên sau. Kiểm tra tài nguyên tồn tại và mức sử dụng credit theo quy định lab.
-
-## 16. Troubleshooting
-
-| Hiện tượng | Xử lý |
-|---|---|
-| `ExpiredToken`, `voc-cancel-cred`, EC2 `UnauthorizedOperation` | Kiểm tra Lab Running, cập nhật credentials mới, bỏ biến credentials cũ, thử `aws ec2 describe-instances`. Nếu vẫn Explicit Deny, liên hệ quản trị Lab. |
-| `ModuleNotFoundError: boto3` | Activate đúng `~/.venvs/ansible` hoặc venv đã đặt `CIS_VENV`. |
-| `MY_PUBLIC_IP` không hợp lệ | Kiểm tra mạng/VPN, `curl -4fsS https://api.ipify.org`, source lại `network_info.sh`. |
-| SSH timeout | Kiểm tra EC2 Running, IP mới, SG và IP nguồn SSH thực tế. Với Victim đã harden, kết nối qua Controller/private IP. |
-| SSH host key thay đổi | Xác minh instance ID và fingerprint qua nguồn tin cậy trước khi sửa known_hosts. |
-| SSL certificate verify failed | Kiểm tra CA hệ thống, `AWS_CA_BUNDLE` và cấu hình AWS; không tắt SSL verification. |
-| Helper yêu cầu `CIS_TARGET` / `CIS_TARGET_IP` | Đặt đúng tên và private IP của Victim trong Inventory Controller. |
-| `Command must run on the EC2 Controller` | Kiểm tra đang ở đúng Controller và TLS target khớp local IP. Không bỏ qua guard. |
-| File Manual không tồn tại | Dùng helper mới để khởi tạo file riêng theo target/IP; kiểm tra template. |
-| `Total: 0` hoặc có ERROR | Kiểm tra inventory, role selection, callback, task registration và log. Không coi exit code 0 là đủ. |
-| Terminal ở trình phân trang | Nhấn `q`, hoặc dùng `PAGER=cat`. |
-
-### Tài liệu tham khảo
-
-- CIS Benchmark: <https://www.cisecurity.org/cis-benchmarks> (sử dụng đúng bản Ubuntu 24.04 LTS v2.0.0 của đồ án).
-- Ansible: <https://docs.ansible.com/>
-- AWS CLI: <https://docs.aws.amazon.com/cli/>
-- Docker: <https://docs.docker.com/>
-- Rsyslog: <https://www.rsyslog.com/doc/>
-
-## 17. Manual SSH Recovery
-
-### 17.1. Phạm vi áp dụng
-
-Sử dụng khi:
-
-- Public IP của máy Local thay đổi.
-- SSH đến EC2 Controller bị timeout.
-- Provision thất bại tại task Wait until SSH is available.
-- Controller chưa được thiết lập hoặc chưa nhận source code.
-- Controller không thể kết nối Victim qua Private IP.
-
-Kiến trúc kết nối:
-
-Local WSL -- SSH/Public IP --> Controller
-Controller -- SSH/Private IP --> Victim
-
-Không yêu cầu Jump Host.
-Không yêu cầu Local WSL kết nối trực tiếp Victim.
-
-### 17.2. Kiểm tra AWS Credentials
-
-Thực hiện trên Local WSL:
-
-```bash
-unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
-unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
-
-aws sts get-caller-identity
-
-aws ec2 describe-instances \
-    --region us-east-1 \
-    --filters Name=instance-state-name,Values=running \
-    --query 'Reservations[].Instances[].{Name:Tags[?Key==`Name`]|[0].Value,ID:InstanceId,PublicIP:PublicIpAddress,PrivateIP:PrivateIpAddress}' \
-    --output table
-```
-
-Nếu credentials hết hạn, cập nhật ~/.aws/credentials
-bằng credentials mới từ AWS Academy Learner Lab.
-
-Xác minh đúng Project, Instance ID và địa chỉ IP
-trước khi tiếp tục.
-
-### 17.3. Khôi phục Public IP và Security Group
-
-Ưu tiên sử dụng helper:
-
-```bash
-source scripts/cis_commands.sh
-cis-refresh
-cis-connect
-```
-
-Nếu helper không hoạt động, kiểm tra thủ công:
-
-```bash
-export MY_PUBLIC_IP=$(curl -4fsS --max-time 10 https://api.ipify.org)
-echo "$MY_PUBLIC_IP"
-```
-
-Xác định Security Group của Controller trên AWS Console.
-
-Nếu Public IP mới chưa được cấp quyền SSH:
-
-```bash
-read -rp "Security Group ID: " SG_ID
-
-aws ec2 authorize-security-group-ingress \
-    --region us-east-1 \
-    --group-id "$SG_ID" \
-    --protocol tcp \
-    --port 22 \
-    --cidr "${MY_PUBLIC_IP}/32"
-```
-
-Nếu rule đã tồn tại, không cần thêm lại.
-
-Không mở TCP 22 cho 0.0.0.0/0.
-Không xóa các rule đang được thành viên khác sử dụng.
-
-### 17.4. SSH thủ công vào Controller
-
-Trên Local WSL:
-
-```bash
-read -rp "Controller Public IP: " CONTROLLER_PUBLIC_IP
-
-export CONTROLLER_PUBLIC_IP
-
-nc -vz -w 5 "$CONTROLLER_PUBLIC_IP" 22
-
-ssh -i ~/.ssh/cis-benchmark.pem \
-    -o IdentitiesOnly=yes \
-    -o ConnectTimeout=10 \
-    ubuntu@"$CONTROLLER_PUBLIC_IP"
-```
-
-Xác minh EC2 Controller:
-
-```bash
-hostname
-ip -br -4 addr
-whoami
-sudo -n whoami
-```
-
-Nếu SSH host key thay đổi, xác minh Instance ID
-và fingerprint trước khi cập nhật known_hosts.
-
-Không vô hiệu hóa SSH host key checking.
-
-### 17.5. Kiểm tra kết nối Controller đến Victim
-
-Thực hiện trên Controller:
-
-```bash
-read -rp "Victim Private IP: " VICTIM_PRIVATE_IP
-
-export VICTIM_PRIVATE_IP
-
-nc -vz -w 5 "$VICTIM_PRIVATE_IP" 22
-
-ssh -i ~/.ssh/cis-controller \
-    -o IdentitiesOnly=yes \
-    ubuntu@"$VICTIM_PRIVATE_IP"
-```
-
-Trên Victim:
-
-```bash
-hostname
-ip -br -4 addr
-sudo -n whoami
-exit
-```
-
-Nếu TCP 22 không kết nối được, kiểm tra Security Group,
-trạng thái SSH service, UFW và Private IP.
-
-### 17.6. Khôi phục SSH Key trong Fresh Deployment
-
-Chỉ thực hiện khi Controller mới chưa có SSH Key
-và quá trình Setup Controller bị gián đoạn.
-
-Ưu tiên cơ chế tạo SSH Key riêng của role setup_controller.
-
-Nếu sử dụng phương án SSH Key chung của nhóm,
-có thể chuyển key từ Local WSL sang Controller.
-
-Trên Local WSL:
-
-```bash
-ssh -i ~/.ssh/cis-benchmark.pem \
-    ubuntu@"$CONTROLLER_PUBLIC_IP" \
-    'mkdir -p ~/.ssh && chmod 700 ~/.ssh && test ! -e ~/.ssh/cis-controller' \
-&& scp -i ~/.ssh/cis-benchmark.pem \
-    ~/.ssh/cis-benchmark.pem \
-    ubuntu@"$CONTROLLER_PUBLIC_IP":/home/ubuntu/.ssh/cis-controller
-```
-
-Trên Controller:
-
-```bash
-chmod 600 ~/.ssh/cis-controller
-
-ssh-keygen -y -f ~/.ssh/cis-controller \
-    > ~/.ssh/cis-controller.pub
-```
-
-Kiểm tra SSH đến Victim qua Private IP.
-
-Không ghi đè SSH Key đang hoạt động.
-Không commit hoặc đưa Private Key lên GitHub.
-Việc sử dụng key chung làm tăng phạm vi ảnh hưởng
-nếu Private Key bị lộ.
-
-### 17.7. Phân phối source code thủ công
-
-Chỉ thực hiện nếu Provision đã tạo EC2 nhưng chưa
-hoàn thành quá trình phân phối source code.
-
-Trên Local WSL, tại repository đã clone:
-
-```bash
-git status --short
-git rev-parse HEAD
-
-mkdir -p ~/backups
-
-git archive \
-    --format=tar.gz \
-    --output="$HOME/backups/cis-source.tar.gz" \
-    HEAD
-
-scp -i ~/.ssh/cis-benchmark.pem \
-    ~/backups/cis-source.tar.gz \
-    ubuntu@"$CONTROLLER_PUBLIC_IP":/home/ubuntu/
-```
-
-git archive HEAD chỉ đóng gói source đã commit.
-Các thay đổi chưa commit không được đưa vào archive.
-Kiểm tra không có credentials hoặc Private Key
-trong các file đã được Git theo dõi.
-
-### 17.8. Thiết lập Controller thủ công
-
-Chỉ thực hiện trên Controller mới chưa hoàn thành Setup.
-
-```bash
-sudo apt update
-
-sudo apt install -y \
-    python3 python3-pip python3-venv \
-    git openssh-client ca-certificates
-
-mkdir -p ~/.venvs
-
-python3 -m venv ~/.venvs/ansible
-
-source ~/.venvs/ansible/bin/activate
-
-pip install ansible-core==2.17.14
-```
-
-Giải nén source vào thư mục project mới:
-
-```bash
-mkdir -p ~/projects/cis-benchmark-unified
-
-tar -xzf ~/cis-source.tar.gz \
-    -C ~/projects/cis-benchmark-unified
-
-cd ~/projects/cis-benchmark-unified
-
-ansible --version
-```
-
-Không giải nén đè lên project đang hoạt động.
-
-### 17.9. Tạo Inventory Controller thủ công
-
-Chỉ thực hiện khi Inventory chưa được tạo đúng.
-
-```bash
-read -rp "Victim Name: " VICTIM_NAME
-read -rp "Victim Private IP: " VICTIM_PRIVATE_IP
-read -rp "Controller Name: " CONTROLLER_NAME
-read -rp "Controller Private IP: " CONTROLLER_PRIVATE_IP
-```
-
-Sao lưu Inventory hiện có trước khi chỉnh sửa.
-
-```bash
-mkdir -p inventory
-
-cp -a inventory/hosts.ini \
-    "inventory/hosts.ini.backup.$(date +%s)"
-```
-
-Nếu file chưa tồn tại thì bỏ qua lệnh cp.
-
-```bash
-cat > inventory/hosts.ini <<INVENTORY
-[local]
-localhost ansible_connection=local
-
-[victim]
-${VICTIM_NAME} ansible_host=${VICTIM_PRIVATE_IP} private_ip=${VICTIM_PRIVATE_IP}
-
-[victim:vars]
-ansible_user=ubuntu
-ansible_ssh_private_key_file=~/.ssh/cis-controller
-ansible_python_interpreter=/usr/bin/python3
-member2_sshd_listen_address=${VICTIM_PRIVATE_IP}
-member2_sshd_listen_port=22
-member4_tls_target=${CONTROLLER_PRIVATE_IP}
-member4_tls_port=6514
-member4_tls_peer=${CONTROLLER_NAME}
-INVENTORY
-
-chmod 600 inventory/hosts.ini
-```
-
-### 17.10. Xác minh khả năng quản trị bằng Ansible
-
-Trên Controller:
-
-```bash
-cd ~/projects/cis-benchmark-unified
-
-source ~/.venvs/ansible/bin/activate
-
-ansible-inventory --graph
-
-ansible victim -m ping
-
-ansible victim -b -m command -a "whoami"
-```
-
-Kết quả kỳ vọng:
-
-- Inventory chứa đúng Victim.
-- Ansible trả về pong.
-- Lệnh whoami với become trả về root.
-
-### 17.11. Tiếp tục workflow sau khi khôi phục
-
-```bash
-source scripts/cis_controller_commands.sh
-
-export CIS_TARGET="$VICTIM_NAME"
-export CIS_TARGET_IP="$VICTIM_PRIVATE_IP"
-```
-
-Nếu hệ thống đã hoàn thành Setup nhưng chưa Remediation:
-
-```bash
-cis-verify initial
-```
-
-Nếu hệ thống đã hoàn thành Remediation:
-
-```bash
-cis-verify final
-```
-
-Tiếp tục từ checkpoint gần nhất.
-
-Không chạy lại Provision, Setup hoặc Destroy chỉ vì
-mất kết nối SSH hoặc hết phiên AWS Academy.
-
-Các thao tác khôi phục thủ công phải được ghi nhận
-riêng trong báo cáo, không được mô tả là các task
-Provision đã tự động thực hiện thành công.
-
+Chi tiết thay đổi hành vi: `docs/REFACTOR.md`. Chạy `bash tests/run.sh` trước commit. Làm việc trên nhánh `refactor/layout-and-shell-contract`; push là bước người dùng chủ động thực hiện.

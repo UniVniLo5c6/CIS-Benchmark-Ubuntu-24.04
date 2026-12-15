@@ -110,3 +110,10 @@ cis-log-pki*/
 # Development-only source and archived scripts
 /roles/member*/archive/
 /scripts/cis_test_commands.sh
+
+# Bash assessment local configuration and generated artifacts
+/defaults/lab.env
+/reports/*
+!/reports/.gitkeep
+/legacy/ansible/reports/*
+!/legacy/ansible/reports/.gitkeep

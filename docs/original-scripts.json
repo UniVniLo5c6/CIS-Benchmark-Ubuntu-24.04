@@ -1,0 +1,165 @@
+{
+  "source_commit": "0dfd3fe357743a845ad30bcadb59732d0490d953",
+  "files": [
+    {
+      "path": "roles/member1/files/remediation/1.1.1.1.sh",
+      "sha256": "0c99e382b7a94421593969d6a4de3d9f9b318cea2c9c5990f5fcec09572153d1"
+    },
+    {
+      "path": "roles/member1/files/remediation/1.1.2.2.4.sh",
+      "sha256": "7a48afca43c023d5ff889173f6f9f3dbad29efeae7d7153521710b36a66d05d0"
+    },
+    {
+      "path": "roles/member1/files/remediation/1.2.1.4.sh",
+      "sha256": "fbeddc6b7f85dfb2ef325c28a481ff268c29b6df092174d399904f34321b914e"
+    },
+    {
+      "path": "roles/member1/files/remediation/1.2.1.2.sh",
+      "sha256": "31298e333072bc61af6223938d46833181ef2f9ad8f1f3327ff65107faae571f"
+    },
+    {
+      "path": "roles/member1/files/remediation/1.5.7.sh",
+      "sha256": "e47064966a57710d4514ca9edbce42b6dad3f921d4fe9437c33e69e655cd0f55"
+    },
+    {
+      "path": "roles/member1/files/audit/1.1.1.1.sh",
+      "sha256": "3a63d516476ce798480e866b66cabd5c8c1208fbf84a2fd1e4153a81734b8999"
+    },
+    {
+      "path": "roles/member1/files/audit/1.1.2.2.4.sh",
+      "sha256": "5314010130cf533f8e0d0ec9c50e0aa26afdc4a7cae1e9e09a08e2758ac1c62f"
+    },
+    {
+      "path": "roles/member1/files/audit/1.2.1.4.sh",
+      "sha256": "1c625c046e4fad1e60a08f2ec9395a3d735e7ea75ebdbd2090ff6fda5208f236"
+    },
+    {
+      "path": "roles/member1/files/audit/1.2.1.2.sh",
+      "sha256": "50a2d9b05c0907c99bf5ade58783d59476febc36872a6ea2cb1fd41062982b2e"
+    },
+    {
+      "path": "roles/member1/files/audit/1.5.7.sh",
+      "sha256": "1016f3d33eba0639b5f073b4ce76f5c93e73f8d5af8313f88578696e55410997"
+    },
+    {
+      "path": "roles/member2/files/remediation/5.1.24.sh",
+      "sha256": "c5005429bf4ebcf48ace433bfa4c5f7b2ea9a22cfa6b3b8f700f6a7dec80de03"
+    },
+    {
+      "path": "roles/member2/files/remediation/3.3.1.2.sh",
+      "sha256": "c976496fb91544a5afc705e77222e020f2c89fcec53054d254d8537aa7995fa2"
+    },
+    {
+      "path": "roles/member2/files/remediation/4.1.4.sh",
+      "sha256": "03d6d85296925af72eecb498d549ad6052915d0a70a5f390cc60568293e06457"
+    },
+    {
+      "path": "roles/member2/files/remediation/3.3.1.1.sh",
+      "sha256": "7df6c2f9ba635142d8b382acfd126a6c4bb18e4ba4a1d52416d258752d5e85ca"
+    },
+    {
+      "path": "roles/member2/files/remediation/3.3.1.3.sh",
+      "sha256": "094597632842637946ac73cc16e2cb306d667bdb3e7febafe2f15c874194f59b"
+    },
+    {
+      "path": "roles/member2/files/audit/5.1.24.sh",
+      "sha256": "4e44623fd686f9219781197feb6bf88e28c8fce66e805053778f4d425d82107f"
+    },
+    {
+      "path": "roles/member2/files/audit/3.3.1.2.sh",
+      "sha256": "39f416c27e88188b30ce0ead6125026dc2c33b802d1dc8b2568a113e6f721456"
+    },
+    {
+      "path": "roles/member2/files/audit/4.1.4.sh",
+      "sha256": "bcef1ab0be7d3ed52ab43df9fbc8da1cd2061da0935f2dd0116c44003025c359"
+    },
+    {
+      "path": "roles/member2/files/audit/3.3.1.1.sh",
+      "sha256": "88bd1800bee4802e10d1bba6ade8c567b30afc0b41a05270ded641710b15af50"
+    },
+    {
+      "path": "roles/member2/files/audit/3.3.1.3.sh",
+      "sha256": "8cbcaac63bbdbe1eaf0ecbaa6eb30f1cc452953b341f9314db495810ede57e59"
+    },
+    {
+      "path": "roles/member3/files/remediation/5.4.3.1.sh",
+      "sha256": "1eed98865b9fef15d21674fd0585d4bc39ade356a66c3cf7b53f88ec8bc0e873"
+    },
+    {
+      "path": "roles/member3/files/remediation/7.1.2.sh",
+      "sha256": "b9714793cac8a8d8c050e47e895dcb037382e1fddb536dd5a41e76db1cfd43e3"
+    },
+    {
+      "path": "roles/member3/files/remediation/5.4.3.2.sh",
+      "sha256": "8cc7a87a134f23e1d18491765dad1fc323abce18c768904b472e9b976467a4b0"
+    },
+    {
+      "path": "roles/member3/files/remediation/7.1.3.sh",
+      "sha256": "395f308c25ffc28a58e94af23c6424dbc6aaea283ca707ce373cca156d220de6"
+    },
+    {
+      "path": "roles/member3/files/remediation/7.1.1.sh",
+      "sha256": "e946145f48c491a693dac5035ec21af05f3c8c2aa73800750b5ce164baeb1d90"
+    },
+    {
+      "path": "roles/member3/files/audit/5.4.3.1.sh",
+      "sha256": "48e756c0dead906dc2c18cbfe0d68bf376eaac2a38ae9f0e1fce5e412d289dd3"
+    },
+    {
+      "path": "roles/member3/files/audit/7.1.2.sh",
+      "sha256": "ed81144e959008e054c9c5039ed4ac522955e1725d7c2b10cda1cad79e8dd9be"
+    },
+    {
+      "path": "roles/member3/files/audit/5.4.3.2.sh",
+      "sha256": "ceec4447a4021fbabf6ba0fa3c9c898cc833473b9dfe7f77801156a20328feab"
+    },
+    {
+      "path": "roles/member3/files/audit/7.1.3.sh",
+      "sha256": "38eaabbde33ba870cf0c12a00101a80fb9f1b20ab33c9d4bf262187ff4e18946"
+    },
+    {
+      "path": "roles/member3/files/audit/7.1.1.sh",
+      "sha256": "00b8905a35eb2eb0658a617486dde9a3dbc79fa3893a5ab0440800f5d86a5886"
+    },
+    {
+      "path": "roles/member4/files/remediation/6.1.2.2.sh",
+      "sha256": "4d04c4bfa108c1fd8fc541e847798ae4d54d008bed85a49d8da4441a40567eae"
+    },
+    {
+      "path": "roles/member4/files/remediation/6.1.2.8.sh",
+      "sha256": "cc218f09b08f4cc68546cf0faa0aea6080c5d460620fd12bd1a7a8d09cf73e7a"
+    },
+    {
+      "path": "roles/member4/files/remediation/6.1.2.9.sh",
+      "sha256": "78903fcaf3011f20b12e0ef607587e7630fe590bf7cbdcb83e63bae94b49906d"
+    },
+    {
+      "path": "roles/member4/files/remediation/6.1.2.1.sh",
+      "sha256": "52df47c079adeb2327c41b54e8e88f6f0cd370f906a68f5c3f263e18a5f101e2"
+    },
+    {
+      "path": "roles/member4/files/remediation/6.1.1.1.1.sh",
+      "sha256": "b06e4093c1f9b29d833ab9c5049b2644d77a98b2f0570a412bae3e249ade0585"
+    },
+    {
+      "path": "roles/member4/files/audit/6.1.2.2.sh",
+      "sha256": "173a71ef6a28424fff3854aaa76bf8dd58a1625748ad55252405e7d96cd40f3c"
+    },
+    {
+      "path": "roles/member4/files/audit/6.1.2.8.sh",
+      "sha256": "4b44a5265d617b7103697a309ca188a2a0c3d4b13956dfa74a3e54979b398f78"
+    },
+    {
+      "path": "roles/member4/files/audit/6.1.2.9.sh",
+      "sha256": "dc7400c7cbc0f7cd87bc9450e9c5aeeda0046b22987f99215cab92b5c744005d"
+    },
+    {
+      "path": "roles/member4/files/audit/6.1.2.1.sh",
+      "sha256": "9176297db480a8133a28ad002fa1faf7c826b254f886bd1738db4eac004a70ee"
+    },
+    {
+      "path": "roles/member4/files/audit/6.1.1.1.1.sh",
+      "sha256": "bb4a39f6c394b7aa4b107e24946a06285afb72ec8f6be83f8f3b6493dbd8b2f5"
+    }
+  ]
+}
