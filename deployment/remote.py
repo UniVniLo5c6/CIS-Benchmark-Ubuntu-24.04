@@ -39,6 +39,7 @@ def main():
     p.add_argument("--config", type=Path, required=True, help="trusted lab.env for Victim")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--host", default="cis-victim-02")
+    p.add_argument("--controller", default="cis-controller-02")
     p.add_argument("--commit", default="HEAD")
     p.add_argument("--rule")
     p.add_argument("--member", choices=["member1", "member2", "member3", "member4"])
@@ -127,6 +128,12 @@ def main():
         (target / "remote-exit.json").write_text(json.dumps({"exit_code": int(codes[0]), "commit": commit,
                                                       "host": a.host, "run_id": run_id}, indent=2))
         os.chmod(target / "remote-exit.json", 0o600)
+        controller_dir = f"/home/ubuntu/cis-reports/{a.host}/{run_id}"
+        remote(a.ssh_config, a.controller,
+               f"set -e; umask 077; mkdir -p {q(controller_dir)}\n")
+        call(["scp", *ssh_args(a.ssh_config), str(target / "report.tar.gz"),
+              f"{a.controller}:{controller_dir}/report.tar.gz"])
+        print("Controller archive:", controller_dir + "/report.tar.gz", flush=True)
         print("Collected:", report, flush=True)
         return int(codes[0])
 

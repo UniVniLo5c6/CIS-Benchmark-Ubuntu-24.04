@@ -3,7 +3,8 @@
 `remote.py` dùng SSH ProxyJump theo `ssh_config.local`. Nó đóng gói đúng commit,
 đưa source lên Victim, chép cấu hình lab, gọi wrapper có sẵn bằng sudo, rồi
 chép cả thư mục run về local. Output console từ Victim được hiển thị nguyên
-dạng; CSV, stdout, stderr và metadata nằm trong bản sao report. Không cần
+dạng; CSV, stdout, stderr và metadata nằm trong bản sao report. Archive cũng
+được sao sang `~/cis-reports/<host>/<run>/report.tar.gz` trên Controller. Không cần
 chép private key lên Controller.
 
 ```bash

@@ -28,6 +28,11 @@ def main():
                 if path.is_file():
                     print(f"\n--- {path} ---")
                     print(path.read_text(errors="replace"))
+            for suffix in ("before.log", "fix.log"):
+                path = run / "stderr" / (a.rule + "." + suffix)
+                if path.is_file():
+                    print(f"\n--- {path} ---")
+                    print(path.read_text(errors="replace"))
     if a.rule and not any(r["id"] == a.rule for r in rows):
         raise ValueError("ID not present in report")
     print(f"\nCSV: {run / 'results.csv'}")
