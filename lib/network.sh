@@ -1,15 +1,16 @@
 # shellcheck shell=bash
 # Only sourced by explicit privileged remediation/confirmation, never during audit.
 cis_probe_services() {
-    local code handshake
+    local code handshake tls_target
     cis_require getent curl openssl timeout || return 2
     getent ahostsv4 "${CIS_DNS_PROBE:-example.com}" >/dev/null || { cis_error 'DNS probe failed'; return 2; }
     code=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/) || return 2
     [[ $code == 200 ]] || { cis_error "Nginx HTTP status=$code"; return 2; }
     local f
     for f in ca.crt victim.crt victim.key; do [[ -r /etc/rsyslog-tls/$f ]] || { cis_error "missing TLS file: $f"; return 2; }; done
-    [[ -n ${CIS_CONTROLLER_IP:-} && -n ${CIS_TLS_PEER:-} ]] || { cis_error 'configure Controller IP and TLS peer'; return 2; }
-    handshake=$(timeout 15 openssl s_client -connect "$CIS_CONTROLLER_IP:${CIS_TLS_PORT:-6514}" \
+    tls_target=${CIS_TLS_TARGET:-${CIS_CONTROLLER_IP:-}}
+    [[ -n $tls_target && -n ${CIS_TLS_PEER:-} ]] || { cis_error 'configure TLS target and peer'; return 2; }
+    handshake=$(timeout 15 openssl s_client -connect "$tls_target:${CIS_TLS_PORT:-6514}" \
         -CAfile /etc/rsyslog-tls/ca.crt -cert /etc/rsyslog-tls/victim.crt -key /etc/rsyslog-tls/victim.key \
         -verify_hostname "$CIS_TLS_PEER" -verify_return_error -brief </dev/null 2>&1) || { cis_error "mTLS probe failed: $handshake"; return 2; }
     grep -q 'Verification: OK' <<< "$handshake" || return 2

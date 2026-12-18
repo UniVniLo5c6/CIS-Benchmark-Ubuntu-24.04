@@ -196,7 +196,7 @@ cis_run() {
         export CIS_BACKUP_DIR="/var/backups/cis-layout/$(basename "$RUN_DIR")"
         export CIS_SSHD_LISTEN_ADDRESS=${CIS_VICTIM_IP:-} CIS_SSHD_LISTEN_PORT=$CIS_EXPECT_SSH_PORT
         export CIS_SSHD_LISTEN_APPROVED=$APPROVE_SSH CIS_UFW_OUTGOING_APPROVED=$APPROVE_FIREWALL
-        export CIS_TLS_TARGET=${CIS_CONTROLLER_IP:-} CIS_TLS_PORT=${CIS_TLS_PORT:-6514} CIS_TLS_PEER=${CIS_TLS_PEER:-} CIS_TLS_APPROVED=$APPROVE_TLS
+        export CIS_TLS_TARGET=${CIS_TLS_TARGET:-${CIS_CONTROLLER_IP:-}} CIS_TLS_PORT=${CIS_TLS_PORT:-6514} CIS_TLS_PEER=${CIS_TLS_PEER:-} CIS_TLS_APPROVED=$APPROVE_TLS
         for id in "${ids[@]}"; do [[ $id == 4.1.4 || $id == 5.1.24 ]] || ordered+=("$id"); done
         for id in "${ids[@]}"; do [[ $id != 4.1.4 && $id != 5.1.24 ]] || ordered+=("$id"); done
         for id in "${ordered[@]}"; do remediate_one "$id" || { rc=2; break; }; done

@@ -5,8 +5,9 @@
 [remediation/](remediation/README.md) là sửa theo ID;
 [reports/](reports/README.md) là định dạng output;
 [reference/](reference/README.md) là trang và trạng thái đối chiếu PDF CIS v2.0.0.
-Topo tách vùng đề xuất nằm ở [TOPO_TARGET.md](docs/TOPO_TARGET.md) và
-[network-target.mmd](docs/network-target.mmd); chưa áp dụng lên AWS.
+Topo tách vùng nằm ở [TOPO_TARGET.md](docs/TOPO_TARGET.md) và
+[network-target.mmd](docs/network-target.mmd). Bộ máy mới `-v3` và cách chạy
+được ghi ở [AWS_V3.md](deployment/AWS_V3.md).
 
 Môi trường Bash để audit/re-audit 28 mục đã chọn của repo gốc, sửa 20 mục Automated có kiểm soát, và thu minh chứng cho 8 mục Manual. Kết quả được in ra console và lưu CSV. Không cần Ansible để chạy đường đánh giá mới; Python 3 standard library hỗ trợ CSV, metadata và một số parser, không cần pip.
 

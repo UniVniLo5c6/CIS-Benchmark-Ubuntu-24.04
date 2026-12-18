@@ -31,7 +31,7 @@ systemd-run --unit="$unit" --on-active=5min /bin/bash "$rollback"
 systemctl is-active --quiet "$unit.timer" || exit 2
 # Timer is armed before any firewall write, including allow rules.
 ufw allow in from "$CIS_CONTROLLER_IP" to any port "$CIS_EXPECT_SSH_PORT" proto tcp
-ufw allow out to "$CIS_CONTROLLER_IP" port "${CIS_TLS_PORT:-6514}" proto tcp
+ufw allow out to "${CIS_TLS_TARGET:-$CIS_CONTROLLER_IP}" port "${CIS_TLS_PORT:-6514}" proto tcp
 for address in $dns; do
     ufw allow out to "$address" port 53 proto udp
     ufw allow out to "$address" port 53 proto tcp

@@ -1,6 +1,7 @@
 # Đề xuất topo tách vùng cho CIS Ubuntu 24.04
 
-Đây là **thiết kế đích**, chưa triển khai. Xem
+Đây là thiết kế đích. Bộ máy `-v3` đã được dựng riêng; trạng thái và giới hạn
+kiểm chứng nằm ở [AWS_V3.md](../deployment/AWS_V3.md). Xem
 [network-current.mmd](network-current.mmd) cho hiện trạng 2 EC2 cùng public
 subnet và [network-target.mmd](network-target.mmd) để đưa vào slide. IP public
 có thể đổi; dùng vai trò và SG trong sơ đồ, không dùng IP làm danh tính lâu dài.
