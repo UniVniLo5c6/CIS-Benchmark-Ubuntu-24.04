@@ -29,6 +29,16 @@ Các lệnh trên Controller: `cis-audit`, `cis-show`, `cis-show 6.1.2.9`,
 dry-run; `cis-reaudit --baseline RUN_ID` đo lại. Trên local có cùng các alias
 khi source `commands/aliases.sh`.
 
+Để thử ngay sau khi SSH vào Controller:
+
+```bash
+cis-show 6.1.2.9
+cis-audit
+# Lấy RUN_ID từ dòng Run directory vừa in, rồi dùng:
+cis-remediate --baseline RUN_ID --rule 1.5.7
+cis-reaudit --baseline RUN_ID
+```
+
 ## Lặp lại thao tác trên hệ thống đã dựng
 
 Mỗi người bật OVPN và kiểm tra IP; kết quả cần là `103.232.121.60`:

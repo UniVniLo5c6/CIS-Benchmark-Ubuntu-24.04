@@ -41,12 +41,21 @@ cis-show() {
     local run=${1:-} rule=''
     if [[ -z $run || $run =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
         [[ -z $run ]] || rule=$run
-        run=$(python3 - "$CIS_ALIAS_REPORTS" "$CIS_ALIAS_HOST" <<'PY'
+        run=$(python3 - "$CIS_ALIAS_REPORTS" "$CIS_ALIAS_HOST" "$rule" <<'PY'
 from pathlib import Path
+import json
 import sys
 paths=list((Path(sys.argv[1])/sys.argv[2]).glob('*/*/results.csv'))
-if not paths:raise SystemExit('No collected report; run cis-audit first')
-print(max(paths,key=lambda p:p.stat().st_mtime_ns).parent)
+matches=[]
+for path in paths:
+    meta=json.loads((path.parent/'metadata.json').read_text())
+    if meta.get('action') not in ('audit','reaudit'):continue
+    if sys.argv[3] and sys.argv[3] not in meta.get('expected_ids',[]):continue
+    matches.append((path,meta))
+if not matches:raise SystemExit('No matching audit report; run cis-audit first')
+if sys.argv[3]:chosen=max(matches,key=lambda pair:pair[0].stat().st_mtime_ns)
+else:chosen=max(matches,key=lambda pair:(len(pair[1]['expected_ids']),pair[0].stat().st_mtime_ns))
+print(chosen[0].parent)
 PY
 ) || return 2
     else

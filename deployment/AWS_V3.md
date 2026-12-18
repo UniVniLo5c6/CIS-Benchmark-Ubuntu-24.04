@@ -35,7 +35,10 @@ diễn giải đây là mạng production đã khóa egress hoàn toàn.
   Không chép private key lên Controller. Session Manager còn là đường quản trị
   dự phòng, không bắt buộc cho các thành viên.
 - Controller cài SSH, Git, Python 3, tar, rsync; nhận archive báo cáo tại
-  `/home/ubuntu/cis-reports/cis-victim-v3/<RUN_ID>/report.tar.gz`.
+  `/home/ubuntu/cis-reports/cis-victim-v3/<RUN_ID>/report.tar.gz`. Repo release
+  `da7d85e` đã được cài ở `~/cis-project-v3`; alias được nạp từ `~/.bashrc`.
+  Controller dùng key nội bộ `~/.ssh/cis-v3-internal` (0600) để SSH tới
+  Victim/Logger, không giữ `vockey.pem` của nhóm.
 - Victim cài Bash, Python 3, SSH, `acl`, `auditd`, `ufw`, `rsyslog`,
   `rsyslog-gnutls`, OpenSSL, Docker và các công cụ Ubuntu mà 28 script dùng.
   Source chạy từ một commit trong `/home/ubuntu/cis-assessment-releases/`.
@@ -127,3 +130,9 @@ OVPN. Máy Controller private trước đó (`i-0f2b1baa680494fc1`) được đ�
 `e42b491`, run `20261218T161251Z-10717-26967` vẫn có **PASS=12,
 FAIL=8, PENDING=8, ERROR=0** và bản sao đã tới Controller mới. UFW trên
 Victim nay chỉ cho SSH từ private IP Controller mới `172.31.93.154`.
+
+Trên Controller mới, alias `cis-audit` đã chạy đầy đủ, commit `da7d85e`, run
+`20261218T163247Z-12735-30027`: **28/28, PASS=12, FAIL=8, PENDING=8,
+ERROR=0**. `cis-show 6.1.2.9` đọc được output gốc; `cis-remediate --baseline
+20261218T163247Z-12735-30027 --rule 1.5.7` đã chạy dry-run và trả SKIPPED,
+không sửa Victim. Bản sao archive cũng đã được ghi trên Controller.

@@ -26,6 +26,9 @@ Controller, `~/.bashrc` đặt đường dẫn cấu hình ở `~/.ssh/cis-v3.co
 thêm `--apply`. Muốn chọn lab `-02`, đặt lại `CIS_ALIAS_HOST`,
 `CIS_ALIAS_CONTROLLER`, `CIS_ALIAS_SSH_CONFIG` và `CIS_ALIAS_LAB_CONFIG`
 trước khi source file.
+`cis-show` không đối số chọn lượt audit/reaudit đầy đủ mới nhất; `cis-show ID`
+chọn lượt audit/reaudit mới nhất có ID đó. Đưa đường dẫn run cụ thể để xem
+kết quả remediation.
 
 Mã thoát wrapper: 0 đạt hết, 1 có FAIL, 2 có ERROR/report lỗi, 3 còn
 PENDING/SKIPPED/NOT_APPLICABLE. Manual thu được dữ liệu chỉ là PENDING.
