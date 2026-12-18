@@ -17,11 +17,16 @@ SAFE_RUN = re.compile(r"[A-Za-z0-9T_-]+\Z")
 
 
 def call(argv, **kwargs):
-    return subprocess.run(argv, check=True, **kwargs)
+    return subprocess.run(argv, check=True, timeout=600, **kwargs)
+
+
+def ssh_args(config):
+    return ["-F", str(config), "-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
+            "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
 
 
 def remote(ssh_config, host, script, *, capture=False):
-    return call(["ssh", "-F", str(ssh_config), host, "bash -s"],
+    return call(["ssh", *ssh_args(ssh_config), host, "bash -s"],
                 input=script.encode(),
                 stdout=subprocess.PIPE if capture else None)
 
@@ -67,12 +72,12 @@ def main():
         remote_base = f"/home/ubuntu/cis-assessment-releases/{commit}"
         q = shlex.quote
         print(f"Deploy {commit} to {a.host}", flush=True)
-        call(["ssh", "-F", str(a.ssh_config), a.host,
+        call(["ssh", *ssh_args(a.ssh_config), a.host,
               f"umask 077; mkdir -p {q(remote_base)} && tar -xzf - -C {q(remote_base)}"],
              input=archive.read_bytes())
         remote(a.ssh_config, a.host,
                f"test \"$(git -C {q(remote_base + '/source')} rev-parse HEAD)\" = {q(commit)}\n")
-        call(["scp", "-F", str(a.ssh_config), str(a.config),
+        call(["scp", *ssh_args(a.ssh_config), str(a.config),
               f"{a.host}:{remote_base}/lab.env"])
         args = ["bash", f"{remote_base}/source/wrappers/{a.action}.sh",
                 "--reports-dir", f"{remote_base}/reports"]
@@ -103,7 +108,7 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         target.mkdir(parents=True, exist_ok=False, mode=0o700)
         with (target / "report.tar.gz").open("wb") as f:
-            call(["ssh", "-F", str(a.ssh_config), a.host,
+            call(["ssh", *ssh_args(a.ssh_config), a.host,
                   "sudo -n tar -czf - -C " + q(str(run.parent)) + " " + q(run_id)],
                  stdout=f)
         import tarfile
@@ -128,6 +133,6 @@ def main():
 
 if __name__ == "__main__":
     try: sys.exit(main())
-    except (OSError, subprocess.CalledProcessError, RuntimeError, ValueError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, RuntimeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(2)
