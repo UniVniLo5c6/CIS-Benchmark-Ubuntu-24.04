@@ -87,7 +87,12 @@ python3 commands/remote.py reaudit --host cis-victim-v3 --controller cis-control
   --ssh-config "$v3/ssh_config" --config "$v3/lab.env" --output "$v3/reports"
 ```
 
-`remote.py` đóng gói **commit đã lưu**, không lấy nội dung chưa commit. Review
+`remote.py` đóng gói **commit đã lưu**, không lấy nội dung chưa commit. Baseline
+trên Victim nằm dưới đường dẫn của commit đã chạy; khi dùng lại run
+`20261218T160355Z-9523-24268`, truyền thêm
+`--commit d5ac697b73014dd3ef7b28c62bdf6917bcb0bd22` vào lệnh
+remediate/reaudit. Khi chọn HEAD mới, hãy audit lại để tạo baseline ở release
+mới. Review
 Manual phải ghi trên Victim; tool remote chưa điều phối review và chưa tự
 đồng bộ lại report local sau quyết định đó. Nếu sửa network bằng wrapper,
 phải kiểm tra SSH mới và `commands/confirm.sh` trước khi timer rollback chạy.
