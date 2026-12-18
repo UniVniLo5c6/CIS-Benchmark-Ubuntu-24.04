@@ -36,7 +36,7 @@ diễn giải đây là mạng production đã khóa egress hoàn toàn.
   dự phòng, không bắt buộc cho các thành viên.
 - Controller cài SSH, Git, Python 3, tar, rsync; nhận archive báo cáo tại
   `/home/ubuntu/cis-reports/cis-victim-v3/<RUN_ID>/report.tar.gz`. Repo release
-  `da7d85e` đã được cài ở `~/cis-project-v3`; alias được nạp từ `~/.bashrc`.
+  `dc3fa6b` đã được cài ở `~/cis-project-v3`; alias được nạp từ `~/.bashrc`.
   Controller dùng key nội bộ `~/.ssh/cis-v3-internal` (0600) để SSH tới
   Victim/Logger, không giữ `vockey.pem` của nhóm.
 - Victim cài Bash, Python 3, SSH, `acl`, `auditd`, `ufw`, `rsyslog`,
@@ -136,3 +136,8 @@ Trên Controller mới, alias `cis-audit` đã chạy đầy đủ, commit `da7d
 ERROR=0**. `cis-show 6.1.2.9` đọc được output gốc; `cis-remediate --baseline
 20261218T163247Z-12735-30027 --rule 1.5.7` đã chạy dry-run và trả SKIPPED,
 không sửa Victim. Bản sao archive cũng đã được ghi trên Controller.
+
+Sau khi cập nhật cách `cis-show` chọn report, Controller chạy lại full audit
+ở commit `dc3fa6b`, run `20261218T163537Z-14144-2151`: **28/28,
+PASS=12, FAIL=8, PENDING=8, ERROR=0**. Đây là baseline phù hợp với release
+đang cài trên Controller để dry-run remediation và reaudit tiếp theo.
