@@ -1,5 +1,18 @@
 # Kiểm chứng của nhánh refactor
 
+## Cập nhật parser TLS ngày 18/12/2026
+
+`bash tests/run.sh`: **41 unittest đạt**. Ba test mới kiểm tra `queue.type`
+không ghi đè `type`, các tham số có dấu chấm không giả dạng `type`/`StreamDriver`,
+và lỗi syntax rsyslog vẫn trả ERROR. Test đã tái hiện lỗi trước khi sửa parser.
+
+Audit live trên Victim-02 trước bản sửa đã thu đủ 28 mục: 16 PASS, 3 FAIL,
+2 ERROR, 7 PENDING. Một ERROR do thiếu getfacl, một do parser đọc queue.type
+thành type. Lượt kiểm chứng sau sửa được ghi trong tài liệu triển khai và báo cáo
+riêng; kết quả fixture dưới đây là lịch sử của bản refactor ban đầu.
+
+## Kiểm chứng ban đầu
+
 Ngày: 15/12/2026. Nguồn: upstream `0dfd3fe`. Lệnh: `bash tests/run.sh`.
 
 Kết quả: **38 unittest đạt**. Các phép kiểm đều chạy trên fixture/thư mục tạm hoặc hàm giả lập; không dùng sudo để sửa hệ thống thật, không gọi AWS và không triển khai lên EC2.

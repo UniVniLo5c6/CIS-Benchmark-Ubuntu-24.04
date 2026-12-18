@@ -98,7 +98,9 @@ def tls_check(root):
     actions=re.findall(r'\baction\s*\(([^()]*)\)',text,re.S|re.I)
     forwards=[]
     for a in actions:
-        params=dict((k.lower(),v) for k,v in re.findall(r'(\w+)\s*=\s*"([^"]*)"',a))
+        # RainerScript parameter names contain dots: queue.type is independent
+        # of type, and must never overwrite the action's omfwd identity.
+        params=dict((k.lower(),v) for k,v in re.findall(r'(?<![\w.])([A-Za-z_][\w.]*)\s*=\s*"([^"]*)"',a))
         if params.get('type','').lower()=='omfwd':forwards.append(params)
     if not forwards:
         print('No explicit omfwd action found; unsupported legacy/global-only forwarding needs review')

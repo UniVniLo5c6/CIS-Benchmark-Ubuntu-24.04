@@ -181,6 +181,48 @@ remediate_one 7.1.3
         p.write_text('$IncludeConfig /etc/rsyslog.d/*.conf\n')
         self.assertEqual(self.audit('6.1.2.9').returncode,0)
 
+    def test_tls_queue_type_keeps_omfwd_identity(self):
+        self.mock('rsyslogd','exit 0\n')
+        self.file('/etc/rsyslog.conf','$IncludeConfig /etc/rsyslog.d/*.conf\n')
+        forward=self.file('/etc/rsyslog.d/forward.conf')
+        for params in [
+            'type="omfwd"\nqueue.type="LinkedList"',
+            'queue.type="LinkedList"\ntype="omfwd"',
+        ]:
+            with self.subTest(params=params):
+                forward.write_text('if ($programname == "cis-nginx") then {\n'
+                    'action(\n'+params+'\ntarget="172.31.90.33" port="6514"\n'
+                    'protocol="tcp" StreamDriver="gtls" StreamDriverMode="1"\n'
+                    'StreamDriverAuthMode="x509/name"\n'
+                    'StreamDriverPermittedPeers="cis-controller-02"\n'
+                    'action.resumeRetryCount="-1"\n)\n}\n')
+                c=self.audit('6.1.2.9')
+                self.assertEqual(c.returncode,0,c.stdout+c.stderr)
+                self.assertEqual(self.rows()[0]['status'],'PASS')
+
+    def test_tls_dotted_parameters_cannot_impersonate_action_fields(self):
+        self.mock('rsyslogd','exit 0\n')
+        conf=self.file('/etc/rsyslog.conf')
+        for params in [
+            'type="omfile" queue.type="omfwd" StreamDriver="gtls"',
+            'type="omfwd" StreamDriver="ptcp" queue.StreamDriver="gtls"',
+        ]:
+            with self.subTest(params=params):
+                conf.write_text('action('+params+')\n')
+                c=self.audit('6.1.2.9')
+                self.assertEqual(c.returncode,1,c.stdout+c.stderr)
+                self.assertEqual(self.rows()[0]['status'],'FAIL')
+
+    def test_tls_queue_configuration_still_requires_valid_rsyslog_syntax(self):
+        self.mock('rsyslogd','echo "invalid configuration" >&2; exit 1\n')
+        self.file('/etc/rsyslog.conf',
+            'action(type="omfwd" queue.type="LinkedList" StreamDriver="gtls")\n')
+        c=self.audit('6.1.2.9')
+        self.assertEqual(c.returncode,2,c.stdout+c.stderr)
+        self.assertEqual(self.rows()[0]['status'],'ERROR')
+        self.assertIn('rsyslog configuration invalid',
+            (self.latest()/'evidence/6.1.2.9.txt').read_text())
+
     def test_csv_output_private(self):
         self.file('/etc/group');self.audit('7.1.3');run=self.latest()
         self.assertEqual((run/'results.csv').stat().st_mode&0o777,0o600)
