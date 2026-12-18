@@ -1,0 +1,21 @@
+flowchart LR
+    M["4 thành viên<br/>OVPN 103.232.121.60<br/>vockey.pem trên máy cá nhân"]
+    subgraph AWS["AWS us-east-1 · VPC 172.31.0.0/16 · lab 1 AZ"]
+        subgraph PUB["Public subnet · route ra Internet Gateway"]
+            C["cis-controller-v3<br/>Public 3.210.95.96<br/>Private 172.31.93.154<br/>SSH jump + bản sao báo cáo"]
+            NAT["NAT gateway<br/>đường ra cập nhật gói"]
+        end
+        subgraph WORK["Private subnet · không có public IP"]
+            V["cis-victim-v3<br/>172.31.97.46<br/>Bash CIS + Docker demo"]
+        end
+        subgraph LOG["Private subnet · không có public IP"]
+            L["cis-logger-v3<br/>172.31.98.74<br/>rsyslog TLS + file log"]
+        end
+    end
+    M -->|"SSH 22, chỉ IP OVPN"| C
+    C -->|"SSH 22, cùng key local qua ProxyJump"| V
+    C -->|"SSH 22, cùng key local qua ProxyJump"| L
+    V -->|"TLS 6514 · log cis-nginx"| L
+    V -->|"CSV/evidence trả về qua phiên SSH"| C
+    V -->|"DNS và cập nhật gói"| NAT
+    L -->|"cập nhật gói"| NAT

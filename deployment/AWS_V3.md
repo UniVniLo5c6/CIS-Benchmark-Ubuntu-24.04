@@ -2,34 +2,38 @@
 
 Kiểm kê và triển khai ngày 18/12/2026 tại `us-east-1`, tài khoản Learner Lab.
 Giữ nguyên các EC2 cũ; chỉ tài nguyên có tag `Project=NT542-CIS-v3` thuộc bộ
-máy này. Đây là lab một AZ, chưa có dự phòng hay backup ngoài EBS.
+máy này. Đây là lab một AZ, chưa có dự phòng hay backup ngoài EBS. Xem
+[hướng dẫn làm lại ngắn gọn](LAM_LAI_V3.md) và [sơ đồ thực tế](../docs/network-v3.mmd).
 
 ## Tài nguyên đã tạo
 
-| Vai trò | Tên EC2 | Instance ID | Private IP | Subnet |
+| Vai trò | Tên EC2 | Instance ID | Private IP | Public IP / subnet |
 |---|---|---|---|---|
-| Điều phối/báo cáo | `cis-controller-v3` | `i-0f2b1baa680494fc1` | `172.31.96.203` | `172.31.96.0/24` |
-| Đánh giá CIS/ứng dụng | `cis-victim-v3` | `i-049969c38b998f732` | `172.31.97.46` | `172.31.97.0/24` |
-| Nhận log | `cis-logger-v3` | `i-0ca319404a8cb8222` | `172.31.98.74` | `172.31.98.0/24` |
+| Điều phối/báo cáo | `cis-controller-v3` | `i-05b80d8652b1a7b9e` | `172.31.93.154` | `3.210.95.96` / public `172.31.80.0/20` |
+| Đánh giá CIS/ứng dụng | `cis-victim-v3` | `i-049969c38b998f732` | `172.31.97.46` | Không có / private `172.31.97.0/24` |
+| Nhận log | `cis-logger-v3` | `i-0ca319404a8cb8222` | `172.31.98.74` | Không có / private `172.31.98.0/24` |
 
-Ba máy Ubuntu 24.04, `t3.small`, EBS 20 GiB gp3, cùng `us-east-1a`, không có
-public IPv4. Mỗi máy dùng `LabInstanceProfile` có SSM Agent. Route table
-`rtb-09048fad8ea91d604` của ba subnet private đi ra qua NAT
+Ba máy Ubuntu 24.04, `t3.small`, EBS 20 GiB gp3, cùng `us-east-1a`.
+Controller ở public subnet, có Elastic IP cố định và route ra Internet Gateway.
+Victim và Logger không có public IP. Mỗi máy dùng `LabInstanceProfile` có
+SSM Agent. Route table `rtb-09048fad8ea91d604` của hai subnet private đi ra qua NAT
 `nat-0bf426cd63b917c19`; NAT dùng EIP `eipalloc-0d1a70d241cd76215` ở
 public subnet sẵn có. NAT và EC2/EBS phát sinh chi phí khi còn hoạt động.
 
-SG riêng: Controller `sg-0d6565db31344b105` không có inbound; Victim
-`sg-0cc175530655b8b95` chỉ nhận SSH 22 từ SG Controller; Logger
-`sg-0cec5d191d080a3f5` chỉ nhận TLS syslog 6514 từ SG Victim. Egress SG
+SG riêng: Controller `sg-0d6565db31344b105` nhận SSH 22 chỉ từ IP OVPN
+`103.232.121.60/32`; Victim `sg-0cc175530655b8b95` chỉ nhận SSH 22 từ
+SG Controller; Logger `sg-0cec5d191d080a3f5` nhận SSH 22 từ SG Controller
+và TLS syslog 6514 từ SG Victim. Egress SG
 hiện vẫn mặc định allow all; UFW trên Victim đang deny incoming/outgoing với
 allowlist SSH Controller, TLS Logger, DNS, HTTP(S), NTP và metadata EC2. Không
 diễn giải đây là mạng production đã khóa egress hoàn toàn.
 
 ## Phần mềm và đường dữ liệu
 
-- Local giữ key `vockey.pem`, AWS CLI và Session Manager plugin. SSH tới
-  Controller/Logger qua Session Manager; SSH tới Victim qua Controller bằng
-  `ProxyJump`. Không chép private key lên Controller.
+- Local giữ key `vockey.pem` và kết nối OVPN. SSH tới Controller qua Elastic
+  IP; SSH tới Victim/Logger qua Controller bằng `ProxyJump`, cùng key local.
+  Không chép private key lên Controller. Session Manager còn là đường quản trị
+  dự phòng, không bắt buộc cho các thành viên.
 - Controller cài SSH, Git, Python 3, tar, rsync; nhận archive báo cáo tại
   `/home/ubuntu/cis-reports/cis-victim-v3/<RUN_ID>/report.tar.gz`.
 - Victim cài Bash, Python 3, SSH, `acl`, `auditd`, `ufw`, `rsyslog`,
@@ -49,11 +53,12 @@ diễn giải đây là mạng production đã khóa egress hoàn toàn.
 
 ## Chạy và xem báo cáo từ local
 
-File `ssh_config`, `known_hosts`, `lab.env` và Session Manager plugin nằm ở
+File `ssh_config`, `known_hosts.public` và `lab.env` nằm ở
 `/home/ansible/Documents/Codex/2026-12-15/gi-p-t-i-h-th/aws-v3/`. Những file
 này là cấu hình của phiên lab, không commit cùng repo. Nếu IP hoặc instance ID
 đổi, cập nhật file trước khi chạy. SSH host key đã được lấy qua SSM và pin ở
-`known_hosts` của lab.
+`known_hosts.public` của lab. File mẫu để nhóm sao chép vào máy riêng là
+[`ssh_config.v3.example`](ssh_config.v3.example).
 
 ```bash
 cd ~/projects/CIS-Benchmark-Ubuntu-24.04
@@ -68,7 +73,7 @@ ssh -F "$v3/ssh_config" cis-logger-v3 'hostname'
 
 python3 commands/remote.py audit --host cis-victim-v3 --controller cis-controller-v3 \
   --ssh-config "$v3/ssh_config" --config "$v3/lab.env" --output "$v3/reports"
-run_id=20261218T160355Z-9523-24268
+run_id=20261218T161251Z-10717-26967
 python3 commands/show.py "$v3/reports/cis-victim-v3/$run_id/$run_id"
 python3 commands/show.py "$v3/reports/cis-victim-v3/$run_id/$run_id" --rule 6.1.2.9
 ```
@@ -89,8 +94,8 @@ python3 commands/remote.py reaudit --host cis-victim-v3 --controller cis-control
 
 `remote.py` đóng gói **commit đã lưu**, không lấy nội dung chưa commit. Baseline
 trên Victim nằm dưới đường dẫn của commit đã chạy; khi dùng lại run
-`20261218T160355Z-9523-24268`, truyền thêm
-`--commit d5ac697b73014dd3ef7b28c62bdf6917bcb0bd22` vào lệnh
+`20261218T161251Z-10717-26967`, truyền thêm
+`--commit e42b491cf0bc7f22deb08166286d57af4789fd78` vào lệnh
 remediate/reaudit. Khi chọn HEAD mới, hãy audit lại để tạo baseline ở release
 mới. Review
 Manual phải ghi trên Victim; tool remote chưa điều phối review và chưa tự
@@ -114,3 +119,11 @@ PENDING=8, ERROR=0**. Bản sao đầy đủ nằm trong thư mục `reports/` �
 và archive trên Controller. Hai marker trước/sau UFW cùng log truy cập Nginx
 đã được tìm thấy trên Logger; cả ba máy vẫn online trong SSM. Các FAIL còn lại
 chưa được remediate và tám Manual chưa được người đánh giá quyết định.
+
+Ngày 18/12/2026, Controller được chuyển sang public subnet để nhóm SSH qua
+OVPN. Máy Controller private trước đó (`i-0f2b1baa680494fc1`) được đổi tên
+`cis-controller-archive-v3` và **stop**, chưa xóa. Bốn archive báo cáo của nó
+đã được sao sang Controller mới. Audit qua đường SSH public mới, commit
+`e42b491`, run `20261218T161251Z-10717-26967` vẫn có **PASS=12,
+FAIL=8, PENDING=8, ERROR=0** và bản sao đã tới Controller mới. UFW trên
+Victim nay chỉ cho SSH từ private IP Controller mới `172.31.93.154`.

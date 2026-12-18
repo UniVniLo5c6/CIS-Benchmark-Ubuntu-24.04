@@ -1,0 +1,24 @@
+# Bật OVPN trước. Giữ vockey.pem trên máy cá nhân với chmod 600.
+# So khớp fingerprint ED25519 trong LAM_LAI_V3.md ở lần SSH đầu.
+Host cis-controller-v3
+    HostName 3.210.95.96
+    User ubuntu
+    IdentityFile ~/.ssh/vockey.pem
+    IdentitiesOnly yes
+    StrictHostKeyChecking ask
+
+Host cis-victim-v3
+    HostName 172.31.97.46
+    User ubuntu
+    IdentityFile ~/.ssh/vockey.pem
+    IdentitiesOnly yes
+    StrictHostKeyChecking ask
+    ProxyJump cis-controller-v3
+
+Host cis-logger-v3
+    HostName 172.31.98.74
+    User ubuntu
+    IdentityFile ~/.ssh/vockey.pem
+    IdentitiesOnly yes
+    StrictHostKeyChecking ask
+    ProxyJump cis-controller-v3
