@@ -21,7 +21,8 @@ public subnet sẵn có. NAT và EC2/EBS phát sinh chi phí khi còn hoạt đ�
 SG riêng: Controller `sg-0d6565db31344b105` không có inbound; Victim
 `sg-0cc175530655b8b95` chỉ nhận SSH 22 từ SG Controller; Logger
 `sg-0cec5d191d080a3f5` chỉ nhận TLS syslog 6514 từ SG Victim. Egress SG
-hiện vẫn mặc định allow all; UFW trên Victim giới hạn một phần luồng. Không
+hiện vẫn mặc định allow all; UFW trên Victim đang deny incoming/outgoing với
+allowlist SSH Controller, TLS Logger, DNS, HTTP(S), NTP và metadata EC2. Không
 diễn giải đây là mạng production đã khóa egress hoàn toàn.
 
 ## Phần mềm và đường dữ liệu
@@ -43,7 +44,8 @@ diễn giải đây là mạng production đã khóa egress hoàn toàn.
 - Victim gửi log có tag `cis-nginx` qua rsyslog `omfwd/gtls`, xác thực chứng
   chỉ hai chiều tới Logger. Logger ghi `/var/log/cis-remote/victim.log`.
   CA key chỉ nằm trên Logger, client key chỉ nằm trên Victim. Đây mới là luồng
-  log Nginx, chưa phải toàn bộ system log hay chính sách lưu giữ/backup.
+  log Nginx, chưa phải toàn bộ system log. Logger có logrotate daily, giữ bảy
+  bản; chưa có backup ra nơi lưu trữ khác.
 
 ## Chạy và xem báo cáo từ local
 
@@ -66,8 +68,9 @@ ssh -F "$v3/ssh_config" cis-logger-v3 'hostname'
 
 python3 commands/remote.py audit --host cis-victim-v3 --controller cis-controller-v3 \
   --ssh-config "$v3/ssh_config" --config "$v3/lab.env" --output "$v3/reports"
-python3 commands/show.py "$v3/reports/cis-victim-v3/<RUN_ID>/<RUN_ID>"
-python3 commands/show.py "$v3/reports/cis-victim-v3/<RUN_ID>/<RUN_ID>" --rule 6.1.2.9
+run_id=20261218T160355Z-9523-24268
+python3 commands/show.py "$v3/reports/cis-victim-v3/$run_id/$run_id"
+python3 commands/show.py "$v3/reports/cis-victim-v3/$run_id/$run_id" --rule 6.1.2.9
 ```
 
 Lấy `RUN_ID` từ dòng `Run directory` hoặc `Collected`, không gõ nguyên
@@ -98,3 +101,11 @@ PENDING=8, ERROR=0**. Đây là Ubuntu mới, chưa remediate các FAIL. Rule
 được thấy trên Logger. Nginx qua WordPress trả HTTP 200 tại loopback và log
 truy cập thực đã tới Logger. PASS của runner chỉ nói đúng điều kiện đã code;
 đối chiếu từng mục với PDF CIS còn là việc riêng.
+
+Sau khi áp dụng và xác nhận hai mục network `4.1.4` (UFW) và `5.1.24`
+(ListenAddress SSH), audit toàn bộ từ commit `d5ac697` có run
+`20261218T160355Z-9523-24268`: **28/28 bản ghi, PASS=12, FAIL=8,
+PENDING=8, ERROR=0**. Bản sao đầy đủ nằm trong thư mục `reports/` ở local
+và archive trên Controller. Hai marker trước/sau UFW cùng log truy cập Nginx
+đã được tìm thấy trên Logger; cả ba máy vẫn online trong SSM. Các FAIL còn lại
+chưa được remediate và tám Manual chưa được người đánh giá quyết định.
