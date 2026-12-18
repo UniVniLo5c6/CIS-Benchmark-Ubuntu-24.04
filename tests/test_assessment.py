@@ -273,8 +273,11 @@ remediate_one 7.1.3
         run=self.prepare_manual()
         c=self.call('wrappers/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Member','--reason','Approved')
         self.assertEqual(c.returncode,0)
+        existing={p.parent for p in self.runs()}
         c=self.call('wrappers/reaudit.sh','--baseline',run)
-        self.assertEqual(c.returncode,3);self.assertEqual(self.rows()[0]['status'],'PENDING')
+        new={p.parent for p in self.runs()}-existing
+        self.assertEqual(len(new),1)
+        self.assertEqual(c.returncode,3);self.assertEqual(self.rows(new.pop())[0]['status'],'PENDING')
 
     def test_generated_apt_and_tmout_configs(self):
         for rid,start,target_name,want in [

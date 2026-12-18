@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Show collected run results and the unchanged output for one CIS ID."""
+import argparse
+import csv
+from pathlib import Path
+import sys
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("run", type=Path, help="collected run directory containing results.csv")
+    p.add_argument("--rule", help="show full stdout/stderr for this CIS ID")
+    a = p.parse_args()
+    run = a.run.resolve()
+    with (run / "results.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    if not rows: raise ValueError("empty report")
+    for row in rows:
+        if a.rule and row["id"] != a.rule: continue
+        print(f"{row['id']:14} {row['status']:22} {row['reason'] or row['actual'][:100]}")
+        if a.rule:
+            for label, path in (("STDOUT", run / "evidence" / (a.rule + ".txt")),
+                                ("STDERR", run / "stderr" / (a.rule + ".log"))):
+                print(f"\n--- {label}: {path} ---")
+                print(path.read_text(errors="replace"))
+            for suffix in ("before.txt", "fix.txt"):
+                path = run / "evidence" / (a.rule + "." + suffix)
+                if path.is_file():
+                    print(f"\n--- {path} ---")
+                    print(path.read_text(errors="replace"))
+    if a.rule and not any(r["id"] == a.rule for r in rows):
+        raise ValueError("ID not present in report")
+    print(f"\nCSV: {run / 'results.csv'}")
+    comparison = run / "comparison.csv"
+    if comparison.is_file(): print(f"Comparison: {comparison}")
+
+
+if __name__ == "__main__":
+    try: main()
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)

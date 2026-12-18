@@ -21,6 +21,10 @@ Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, g
 
 ## Triển khai lên AWS hiện có
 
+Muốn chạy từ local qua Controller tới Victim và xem output gốc, xem
+[remote workflow](deployment/REMOTE_WORKFLOW.md). Nguồn script hiện tại và
+giới hạn đối chiếu CIS được ghi ở [script provenance](docs/SCRIPT_PROVENANCE.md).
+
 Cặp đang dùng là Controller-02 và Victim-02. Xem [runbook triển khai](deployment/README.md),
 [sơ đồ mạng và hiện trạng AWS](docs/NETWORK.md), [Mermaid hiện trạng](docs/network-current.mmd)
 và [Mermaid đề xuất](docs/network-proposed.mmd). Hai máy cùng public subnet; Controller
