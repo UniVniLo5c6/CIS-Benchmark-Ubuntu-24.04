@@ -1,0 +1,26 @@
+flowchart LR
+    U["Thành viên nhóm<br/>Git + SSH key/SSM identity"]
+    G["Git remote<br/>Commit được kiểm tra"]
+    U --> G
+    subgraph AWS["AWS us-east-1 · VPC riêng, ít nhất 2 AZ khi triển khai thật"]
+        SSM["AWS Systems Manager<br/>Session Manager / VPC endpoints"]
+        NAT["NAT hoặc proxy cập nhật gói<br/>Chỉ egress cần thiết"]
+        subgraph MGMT["Private management subnet · SG management"]
+            C["Controller<br/>đóng gói commit, SSH/Ansible tùy chọn,<br/>gom CSV và evidence"]
+        end
+        subgraph WORK["Private workload subnet · SG victim"]
+            V["Victim Ubuntu 24.04<br/>Bash audit/remediate/reaudit<br/>UFW + sshd"]
+            APP["Docker bridge: Nginx → WordPress → MariaDB<br/>DB chỉ ở mạng nội bộ container"]
+            V --- APP
+        end
+        subgraph LOG["Private logging subnet · SG log"]
+            R["rsyslog collector<br/>TLS 6514, x509/name, lưu log"]
+        end
+    end
+    U -->|"Session Manager, không mở SSH public"| SSM
+    SSM --> C
+    C -->|"SSH 22 chỉ tới SG victim"| V
+    V -->|"CSV/evidence về Controller qua SSH"| C
+    V -->|"omfwd gtls TCP 6514"| R
+    V -->|"DNS/apt update theo allowlist"| NAT
+    C -->|"nhận release ở commit xác định"| G

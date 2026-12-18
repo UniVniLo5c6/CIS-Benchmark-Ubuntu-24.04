@@ -44,7 +44,7 @@ else exec /usr/bin/stat "$@"; fi
     def audit(self,rid):return self.call('commands/audit.sh','--rule',rid)
 
     def test_all_active_scripts_parse(self):
-        for folder in ['audit','remediation','lib','wrappers']:
+        for folder in ['audit','remediation','lib','commands']:
             for p in (ROOT/folder).glob('*.sh'):
                 with self.subTest(path=p):self.assertEqual(subprocess.run(['bash','-n',str(p)],capture_output=True).returncode,0)
         for p in (ROOT/'lib').glob('*.py'):ast.parse(p.read_text())
