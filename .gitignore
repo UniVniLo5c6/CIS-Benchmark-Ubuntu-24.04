@@ -121,3 +121,5 @@ cis-log-pki*/
 # Operator-specific SSH inventory
 /deployment/ssh_config.local
 /deployment/known_hosts.local
+/deployment/ssh_config.v3.local
+/deployment/lab.env.v3.local

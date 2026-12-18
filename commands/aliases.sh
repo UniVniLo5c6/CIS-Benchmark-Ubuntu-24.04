@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Source this file in a local interactive Bash shell; functions accept arguments.
+# Source in an interactive Bash shell on local or Controller; functions accept arguments.
 CIS_ALIAS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CIS_ALIAS_SSH_CONFIG="${CIS_ALIAS_SSH_CONFIG:-$CIS_ALIAS_ROOT/deployment/ssh_config.local}"
-CIS_ALIAS_LAB_CONFIG="${CIS_ALIAS_LAB_CONFIG:-$CIS_ALIAS_ROOT/defaults/lab.env}"
+CIS_ALIAS_HOST="${CIS_ALIAS_HOST:-cis-victim-v3}"
+CIS_ALIAS_CONTROLLER="${CIS_ALIAS_CONTROLLER:-cis-controller-v3}"
+CIS_ALIAS_LOGGER="${CIS_ALIAS_LOGGER:-cis-logger-v3}"
+CIS_ALIAS_SSH_CONFIG="${CIS_ALIAS_SSH_CONFIG:-$CIS_ALIAS_ROOT/deployment/ssh_config.v3.local}"
+CIS_ALIAS_LAB_CONFIG="${CIS_ALIAS_LAB_CONFIG:-$CIS_ALIAS_ROOT/deployment/lab.env.v3.local}"
 CIS_ALIAS_REPORTS="${CIS_ALIAS_REPORTS:-$CIS_ALIAS_ROOT/reports}"
 
 cis-audit() {
     python3 "$CIS_ALIAS_ROOT/commands/remote.py" audit \
+        --host "$CIS_ALIAS_HOST" --controller "$CIS_ALIAS_CONTROLLER" \
         --ssh-config "$CIS_ALIAS_SSH_CONFIG" --config "$CIS_ALIAS_LAB_CONFIG" \
         --output "$CIS_ALIAS_REPORTS" "$@"
 }
@@ -17,6 +21,7 @@ cis-reaudit() {
         return 2
     fi
     python3 "$CIS_ALIAS_ROOT/commands/remote.py" reaudit \
+        --host "$CIS_ALIAS_HOST" --controller "$CIS_ALIAS_CONTROLLER" \
         --ssh-config "$CIS_ALIAS_SSH_CONFIG" --config "$CIS_ALIAS_LAB_CONFIG" \
         --output "$CIS_ALIAS_REPORTS" "$@"
 }
@@ -27,6 +32,7 @@ cis-remediate() {
         return 2
     fi
     python3 "$CIS_ALIAS_ROOT/commands/remote.py" remediate \
+        --host "$CIS_ALIAS_HOST" --controller "$CIS_ALIAS_CONTROLLER" \
         --ssh-config "$CIS_ALIAS_SSH_CONFIG" --config "$CIS_ALIAS_LAB_CONFIG" \
         --output "$CIS_ALIAS_REPORTS" "$@"
 }
@@ -35,10 +41,10 @@ cis-show() {
     local run=${1:-} rule=''
     if [[ -z $run || $run =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
         [[ -z $run ]] || rule=$run
-        run=$(python3 - "$CIS_ALIAS_REPORTS" <<'PY'
+        run=$(python3 - "$CIS_ALIAS_REPORTS" "$CIS_ALIAS_HOST" <<'PY'
 from pathlib import Path
 import sys
-paths=list((Path(sys.argv[1])/'cis-victim-02').glob('*/*/results.csv'))
+paths=list((Path(sys.argv[1])/sys.argv[2]).glob('*/*/results.csv'))
 if not paths:raise SystemExit('No collected report; run cis-audit first')
 print(max(paths,key=lambda p:p.stat().st_mtime_ns).parent)
 PY
@@ -53,13 +59,18 @@ PY
     fi
 }
 
-cis-connect() { ssh -F "$CIS_ALIAS_SSH_CONFIG" cis-controller-02; }
-cis-ssh() { ssh -F "$CIS_ALIAS_SSH_CONFIG" cis-victim-02; }
+cis-connect() { ssh -F "$CIS_ALIAS_SSH_CONFIG" "$CIS_ALIAS_CONTROLLER"; }
+cis-ssh() { ssh -F "$CIS_ALIAS_SSH_CONFIG" "$CIS_ALIAS_HOST"; }
+cis-logger() { ssh -F "$CIS_ALIAS_SSH_CONFIG" "$CIS_ALIAS_LOGGER"; }
 
 cis-ip() {
-    aws ec2 describe-instances --region us-east-1 \
-        --filters Name=tag:Name,Values=cis-controller-02,cis-victim-02 \
-        --query 'Reservations[].Instances[].{Name:Tags[?Key==`Name`]|[0].Value,State:State.Name,Public:PublicIpAddress,Private:PrivateIpAddress}' \
-        --output table
+    if command -v aws >/dev/null; then
+        aws ec2 describe-instances --region us-east-1 \
+            --filters "Name=tag:Name,Values=$CIS_ALIAS_CONTROLLER,$CIS_ALIAS_HOST,$CIS_ALIAS_LOGGER" \
+            --query 'Reservations[].Instances[].{Name:Tags[?Key==`Name`]|[0].Value,State:State.Name,Public:PublicIpAddress,Private:PrivateIpAddress}' \
+            --output table
+    else
+        printf 'AWS CLI is unavailable here; SSH inventory only.\n'
+    fi
     printf 'SSH inventory: %s\n' "$CIS_ALIAS_SSH_CONFIG"
 }

@@ -15,10 +15,17 @@ Ví dụ trên Victim: `sudo bash commands/audit.sh --rule 7.1.3`.
 Ví dụ trên local: `python3 commands/remote.py audit --rule 7.1.3 --ssh-config ... --config ... --output ...`.
 Xem [hướng dẫn chạy từ xa](../deployment/REMOTE_WORKFLOW.md).
 
-Muốn dùng lại tên lệnh cũ trong terminal local: `source commands/aliases.sh`.
-Các hàm `cis-audit`, `cis-reaudit`, `cis-remediate`, `cis-show`, `cis-connect`,
-`cis-ssh`, `cis-ip` gọi workflow Bash mới. `cis-ip` chỉ xem IP AWS hiện tại;
-không sửa security group. `cis-remediate` là dry-run trừ khi thêm `--apply`.
+Muốn dùng tên lệnh ngắn trên local hoặc Controller-v3:
+`source commands/aliases.sh`. Mặc định alias chọn `cis-victim-v3`,
+`cis-controller-v3`, `cis-logger-v3`. Trên local, cấu hình riêng nằm ở
+`deployment/ssh_config.v3.local` và `deployment/lab.env.v3.local`; trên
+Controller, `~/.bashrc` đặt đường dẫn cấu hình ở `~/.ssh/cis-v3.conf` và
+`~/cis-v3-lab.env`. Các hàm `cis-audit`, `cis-reaudit`, `cis-remediate`,
+`cis-show`, `cis-connect`, `cis-ssh`, `cis-logger`, `cis-ip` dùng cùng workflow.
+`cis-ip` chỉ gọi AWS CLI nếu máy có cài; `cis-remediate` là dry-run trừ khi
+thêm `--apply`. Muốn chọn lab `-02`, đặt lại `CIS_ALIAS_HOST`,
+`CIS_ALIAS_CONTROLLER`, `CIS_ALIAS_SSH_CONFIG` và `CIS_ALIAS_LAB_CONFIG`
+trước khi source file.
 
 Mã thoát wrapper: 0 đạt hết, 1 có FAIL, 2 có ERROR/report lỗi, 3 còn
 PENDING/SKIPPED/NOT_APPLICABLE. Manual thu được dữ liệu chỉ là PENDING.

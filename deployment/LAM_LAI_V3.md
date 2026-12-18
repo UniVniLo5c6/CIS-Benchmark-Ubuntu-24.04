@@ -20,6 +20,15 @@ lên Controller. Repo Git chứa code; CSV được sinh ở Victim rồi chép 
 và Controller. **PASS/FAIL/PENDING là kết quả đo của các script**, không phải
 chứng nhận toàn bộ CIS Benchmark.
 
+Nếu nhóm đăng nhập **Controller** để chạy, repo đã được chép vào
+`~/cis-project-v3`; `~/.bashrc` nạp sẵn alias. Controller dùng một SSH key
+nội bộ riêng để gọi Victim và Logger. Bốn thành viên vẫn dùng `vockey.pem`
+trên máy cá nhân để vào Controller; key chung đó không được chép lên server.
+Các lệnh trên Controller: `cis-audit`, `cis-show`, `cis-show 6.1.2.9`,
+`cis-ssh`, `cis-logger`. `cis-remediate --baseline RUN_ID --rule ID` là
+dry-run; `cis-reaudit --baseline RUN_ID` đo lại. Trên local có cùng các alias
+khi source `commands/aliases.sh`.
+
 ## Lặp lại thao tác trên hệ thống đã dựng
 
 Mỗi người bật OVPN và kiểm tra IP; kết quả cần là `103.232.121.60`:
