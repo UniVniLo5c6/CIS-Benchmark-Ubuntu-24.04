@@ -4,7 +4,7 @@ cis_probe_services() {
     local code handshake tls_target
     cis_require getent curl openssl timeout || return 2
     getent ahostsv4 "${CIS_DNS_PROBE:-example.com}" >/dev/null || { cis_error 'DNS probe failed'; return 2; }
-    code=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/) || return 2
+    code=$(curl --noproxy '*' -sSL --max-redirs 3 --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/) || return 2
     [[ $code == 200 ]] || { cis_error "Nginx HTTP status=$code"; return 2; }
     local f
     for f in ca.crt victim.crt victim.key; do [[ -r /etc/rsyslog-tls/$f ]] || { cis_error "missing TLS file: $f"; return 2; }; done
