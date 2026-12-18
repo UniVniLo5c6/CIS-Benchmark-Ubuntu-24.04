@@ -80,7 +80,7 @@ def main():
                f"test \"$(git -C {q(remote_base + '/source')} rev-parse HEAD)\" = {q(commit)}\n")
         call(["scp", *ssh_args(a.ssh_config), str(a.config),
               f"{a.host}:{remote_base}/lab.env"])
-        args = ["bash", f"{remote_base}/source/wrappers/{a.action}.sh",
+        args = ["bash", f"{remote_base}/source/commands/{a.action}.sh",
                 "--reports-dir", f"{remote_base}/reports"]
         if a.rule: args += ["--rule", a.rule]
         if a.member: args += ["--member", a.member]

@@ -1,5 +1,11 @@
 # CIS Ubuntu 24.04 — Bash assessment
 
+**Tìm nhanh:** [commands/](commands/README.md) là lệnh chạy/hiển thị;
+[audit/](audit/README.md) là phép đo theo ID;
+[remediation/](remediation/README.md) là sửa theo ID;
+[reports/](reports/README.md) là định dạng output;
+[reference/](reference/README.md) là trang và trạng thái đối chiếu PDF CIS v2.0.0.
+
 Môi trường Bash để audit/re-audit 28 mục đã chọn của repo gốc, sửa 20 mục Automated có kiểm soát, và thu minh chứng cho 8 mục Manual. Kết quả được in ra console và lưu CSV. Không cần Ansible để chạy đường đánh giá mới; Python 3 standard library hỗ trợ CSV, metadata và một số parser, không cần pip.
 
 Phạm vi lấy từ upstream `0dfd3fe`. Giữ các mục Member 1 **1.1.1.1, 1.1.2.2.4, 1.2.1.2, 1.2.1.4, 1.5.7**; không thay bằng danh sách khác của repo NT542. Đây là refactor và tăng kiểm tra hợp đồng dữ liệu, chưa phải chứng nhận cả 28 mục khớp toàn bộ CIS Benchmark.
@@ -10,7 +16,7 @@ Phạm vi lấy từ upstream `0dfd3fe`. Giữ các mục Member 1 **1.1.1.1, 1.
 defaults/       Giá trị mong đợi, cấu hình lab mẫu, reference và nguồn
 audit/          20 script kiểm tra + 8 script thu minh chứng Manual
 remediation/    20 script sửa Automated, có guard khi chạy trực tiếp
-wrappers/       audit, reaudit, remediate, review, summary, confirm
+commands/       audit, reaudit, remediate, review, summary, confirm
 lib/            Điều phối dùng chung, parser, CSV và ràng buộc minh chứng
 tests/          Fixture/offline regression tests
 reports/        Một thư mục riêng cho mỗi lượt chạy, không commit
@@ -50,9 +56,9 @@ bash tests/run.sh
 ## Audit và đầu ra
 
 ```bash
-bash wrappers/audit.sh --rule 7.1.3
-bash wrappers/audit.sh --member member3
-sudo bash wrappers/audit.sh
+bash commands/audit.sh --rule 7.1.3
+bash commands/audit.sh --member member3
+sudo bash commands/audit.sh
 ```
 
 Audit có thể chạy không root khi dữ liệu cho phép; các collector cần quyền đặc biệt sẽ báo ERROR nếu không đọc được. Audit không sửa cấu hình, nhưng ghi kết quả/minh chứng trong thư mục reports. Có thể dùng `--reports-dir /path/private/reports`.
@@ -92,11 +98,11 @@ Script audit Automated dùng rc 0/1/2; rc 4 dành cho applicability. Collector M
 ## Manual: người đánh giá quyết định
 
 ```bash
-sudo bash wrappers/audit.sh --rule 6.2.3.30
+sudo bash commands/audit.sh --rule 6.2.3.30
 # Đọc evidence/6.2.3.30.txt, kiểm tra nội dung runtime/on-disk theo Benchmark.
-sudo bash wrappers/review.sh --run RUN_DIR --rule 6.2.3.30 \
+sudo bash commands/review.sh --run RUN_DIR --rule 6.2.3.30 \
   --status PASS --reviewer 'Ho ten' --reason 'Ly do dua tren du lieu da doi chieu'
-sudo bash wrappers/summary.sh --run RUN_DIR
+sudo bash commands/summary.sh --run RUN_DIR
 ```
 
 Thay RUN_DIR bằng đường dẫn thật vừa in trên console. Người duyệt phải đọc và chịu trách nhiệm về lý do; công cụ không chứng minh quyết định đó đúng. Review bị từ chối nếu sai host, evidence thay đổi, collector ERROR, mục không phải Manual hoặc đã có quyết định. Khi đánh giá lại, thu lượt mới thay vì sửa tệp cũ. Re-audit thu dữ liệu Manual mới và để PENDING; không tự sao chép PASS cũ sang trạng thái mới.
@@ -104,7 +110,7 @@ Thay RUN_DIR bằng đường dẫn thật vừa in trên console. Người duy�
 ## Re-audit
 
 ```bash
-sudo bash wrappers/reaudit.sh --baseline RUN_DIR_AUDIT
+sudo bash commands/reaudit.sh --baseline RUN_DIR_AUDIT
 ```
 
 Re-audit kế thừa đúng danh sách ID của baseline, đo lại rồi tạo comparison.csv. Baseline phải hoàn tất, cùng host, còn nguyên evidence và cùng definitions/config. Không chọn baseline tự động theo tên file hoặc giờ sửa; không ghi đè baseline.
@@ -113,10 +119,10 @@ Re-audit kế thừa đúng danh sách ID của baseline, đo lại rồi tạo 
 
 ```bash
 # Mặc định dry-run: có check trước, không sửa; SKIPPED và exit 3 là bình thường.
-sudo bash wrappers/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3
+sudo bash commands/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3
 
 # Thực sự apply trên đúng host đã có baseline:
-sudo bash wrappers/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3 --apply
+sudo bash commands/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3 --apply
 ```
 
 Pre-check PASS → ALREADY_COMPLIANT; pre-check ERROR → ERROR và không gọi fix. Chỉ pre-check FAIL mới được sửa. Sau sửa check lại; rc khác 0/1 vẫn là ERROR. Các mục Manual không nằm trong wrapper sửa tự động.
@@ -128,9 +134,9 @@ UFW/SSH/TLS yêu cầu riêng `--approve-firewall`, `--approve-ssh`, `--approve-
 Ví dụ phê duyệt network sau khi đã xem tác động và cấu hình lab:
 
 ```bash
-sudo bash wrappers/remediate.sh --baseline RUN_DIR_AUDIT --rule 5.1.24 --apply --approve-ssh
+sudo bash commands/remediate.sh --baseline RUN_DIR_AUDIT --rule 5.1.24 --apply --approve-ssh
 # Từ Controller mở một SSH session MỚI tới Victim, rồi:
-sudo bash wrappers/confirm.sh --run RUN_DIR_REMEDIATION
+sudo bash commands/confirm.sh --run RUN_DIR_REMEDIATION
 ```
 
 Confirm từ chối cùng SSH session cũ, sai nguồn, timer đã chạy/hết hạn hoặc kiểm tra dịch vụ thất bại. Chỉ hủy timer của những mục pending thuộc run được chọn; sau đó cập nhật thành FIXED. Có timer không phải bằng chứng rollback đã được thử thành công; cần kiểm chứng live trên lab riêng.

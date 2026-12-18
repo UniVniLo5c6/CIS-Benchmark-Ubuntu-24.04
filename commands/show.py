@@ -2,6 +2,7 @@
 """Show collected run results and the unchanged output for one CIS ID."""
 import argparse
 import csv
+import hashlib
 from pathlib import Path
 import sys
 
@@ -15,8 +16,13 @@ def main():
     with (run / "results.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
     if not rows: raise ValueError("empty report")
+    if len({r["id"] for r in rows}) != len(rows):
+        raise ValueError("duplicate CIS ID in report")
     for row in rows:
         if a.rule and row["id"] != a.rule: continue
+        evidence = run / "evidence" / (row["id"] + ".txt")
+        if row["evidence"] != "evidence/" + row["id"] + ".txt" or hashlib.sha256(evidence.read_bytes()).hexdigest() != row["evidence_sha256"]:
+            raise ValueError("evidence changed or missing: " + row["id"])
         print(f"{row['id']:14} {row['status']:22} {row['reason'] or row['actual'][:100]}")
         if a.rule:
             for label, path in (("STDOUT", run / "evidence" / (a.rule + ".txt")),

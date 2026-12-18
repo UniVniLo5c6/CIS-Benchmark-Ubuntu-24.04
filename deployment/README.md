@@ -21,7 +21,7 @@ Cấu trúc đích cho những lần triển khai tiếp theo:
 
 ```text
 Local repo/
-  defaults/ audit/ remediation/ wrappers/ lib/
+  defaults/ audit/ remediation/ commands/ lib/
   deployment/                 SSH inventory mẫu, đóng gói release và runbook
 Victim/
   /opt/cis-assessment/releases/<commit>/source/   Source + .git, thuộc root
@@ -165,7 +165,7 @@ release_commit='<commit>'
 release_root="/opt/cis-assessment/releases/$release_commit/source"
 sudo install -d -m 0700 /var/lib/cis-assessment/reports
 sudo env CIS_CONFIG=/etc/cis-assessment/lab.env \
-  bash "$release_root/wrappers/audit.sh" \
+  bash "$release_root/commands/audit.sh" \
   --reports-dir /var/lib/cis-assessment/reports
 ```
 
@@ -178,7 +178,7 @@ Audit lại baseline cùng config và host:
 
 ```bash
 sudo env CIS_CONFIG=/etc/cis-assessment/lab.env \
-  bash "$release_root/wrappers/reaudit.sh" --baseline '<RUN_DIR>' \
+  bash "$release_root/commands/reaudit.sh" --baseline '<RUN_DIR>' \
   --reports-dir /var/lib/cis-assessment/reports
 ```
 

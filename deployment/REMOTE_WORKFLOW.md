@@ -14,23 +14,23 @@ cp defaults/lab.env.example /path/private/lab.env
 chmod 600 /path/private/lab.env
 # Điền địa chỉ thật sau khi kiểm tra AWS; không dùng giá trị mẫu khi IP đã đổi.
 
-python3 deployment/remote.py audit \
+python3 commands/remote.py audit \
   --ssh-config deployment/ssh_config.local \
   --config /path/private/lab.env \
   --output /path/private/cis-reports
 
-python3 deployment/show.py /path/private/cis-reports/cis-victim-02/<RUN_ID>/<RUN_ID>
-python3 deployment/show.py /path/private/cis-reports/cis-victim-02/<RUN_ID>/<RUN_ID> --rule 6.1.2.9
+python3 commands/show.py /path/private/cis-reports/cis-victim-02/<RUN_ID>/<RUN_ID>
+python3 commands/show.py /path/private/cis-reports/cis-victim-02/<RUN_ID>/<RUN_ID> --rule 6.1.2.9
 ```
 
 Lượt tiếp theo cùng release/config, dùng **RUN_ID** trên Victim:
 
 ```bash
-python3 deployment/remote.py reaudit --baseline '<RUN_ID>' \
+python3 commands/remote.py reaudit --baseline '<RUN_ID>' \
   --ssh-config deployment/ssh_config.local \
   --config /path/private/lab.env --output /path/private/cis-reports
 
-python3 deployment/remote.py remediate --baseline '<RUN_ID>' --rule 1.5.7 \
+python3 commands/remote.py remediate --baseline '<RUN_ID>' --rule 1.5.7 \
   --ssh-config deployment/ssh_config.local \
   --config /path/private/lab.env --output /path/private/cis-reports
 ```

@@ -117,7 +117,7 @@ remediate_one() {
     case $AUDIT_RC in
         0)
             if [[ $id == 4.1.4 || $id == 5.1.24 ]]; then
-                append_result "$id" PENDING_CONFIRMATION 'Post-check passed; open a NEW SSH connection and use wrappers/confirm.sh'
+                append_result "$id" PENDING_CONFIRMATION 'Post-check passed; open a NEW SSH connection and use commands/confirm.sh'
             else append_result "$id" FIXED 'Remediation completed and post-check passed'; fi ;;
         1) append_result "$id" FAILED 'Post-check remains FAIL; inspect backup and recover explicitly' ;;
         *) append_result "$id" ERROR "Post-check rc=$AUDIT_RC; not classified as compliance FAIL" ;;
@@ -125,7 +125,7 @@ remediate_one() {
 }
 
 run_usage() {
-    echo 'Usage: wrappers/{audit,reaudit,remediate}.sh [--rule ID | --member memberN] [--reports-dir DIR]'
+    echo 'Usage: commands/{audit,reaudit,remediate}.sh [--rule ID | --member memberN] [--reports-dir DIR]'
     echo 'Reaudit: --baseline RUN_DIR required; repeats measurements and creates a comparison.'
     echo 'Remediate: dry-run by default; --apply requires --baseline RUN_DIR and root.'
     echo 'Separate approvals: --approve-firewall, --approve-ssh, --approve-tls.'

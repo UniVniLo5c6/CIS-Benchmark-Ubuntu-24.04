@@ -4,13 +4,13 @@ Mục tiêu đã chốt: Bash assessment, console + CSV, defaults riêng, audit/
 
 ## Đường đi mới
 
-`wrappers/audit.sh → lib/run.sh:cis_run → audit/<ID>.sh → lib/checks.sh hoặc collect.sh → lib/report.py:append/finish`.
+`commands/audit.sh → lib/run.sh:cis_run → audit/<ID>.sh → lib/checks.sh hoặc collect.sh → lib/report.py:append/finish`.
 
-`wrappers/remediate.sh → cis_run → remediate_one → pre-check → guard/phê duyệt/snapshot → remediation/<ID>.sh → post-check → CSV`.
+`commands/remediate.sh → cis_run → remediate_one → pre-check → guard/phê duyệt/snapshot → remediation/<ID>.sh → post-check → CSV`.
 
-`wrappers/review.sh → report.py:review`: khóa ghi, xác minh run/host/catalog/evidence, ghi reviews.csv và cập nhật Manual trong results.csv.
+`commands/review.sh → report.py:review`: khóa ghi, xác minh run/host/catalog/evidence, ghi reviews.csv và cập nhật Manual trong results.csv.
 
-`wrappers/reaudit.sh → cùng audit scripts → lượt mới → report.py:compare`. Không chuyển trực tiếp trạng thái cũ thành PASS.
+`commands/reaudit.sh → cùng audit scripts → lượt mới → report.py:compare`. Không chuyển trực tiếp trạng thái cũ thành PASS.
 
 ## Những điều giữ lại
 

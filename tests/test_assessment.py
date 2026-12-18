@@ -41,7 +41,7 @@ else exec /usr/bin/stat "$@"; fi
     def latest(self):return self.runs()[-1].parent
     def rows(self,run=None):
         with ((run or self.latest())/'results.csv').open(newline='') as f:return list(csv.DictReader(f))
-    def audit(self,rid):return self.call('wrappers/audit.sh','--rule',rid)
+    def audit(self,rid):return self.call('commands/audit.sh','--rule',rid)
 
     def test_all_active_scripts_parse(self):
         for folder in ['audit','remediation','lib','wrappers']:
@@ -76,7 +76,7 @@ else exec /usr/bin/stat "$@"; fi
     def test_reaudit_remeasures_and_preserves_baseline(self):
         p=self.file('/etc/group',mode=0o664);self.assertEqual(self.audit('7.1.3').returncode,1)
         baseline=self.latest();old=(baseline/'results.csv').read_bytes();p.chmod(0o644)
-        c=self.call('wrappers/reaudit.sh','--baseline',baseline)
+        c=self.call('commands/reaudit.sh','--baseline',baseline)
         self.assertEqual(c.returncode,0,c.stdout+c.stderr);self.assertEqual((baseline/'results.csv').read_bytes(),old)
         with (self.latest()/'comparison.csv').open() as f:rows=list(csv.DictReader(f))
         self.assertEqual(rows,[{'id':'7.1.3','before':'FAIL','after':'PASS'}])
@@ -84,24 +84,24 @@ else exec /usr/bin/stat "$@"; fi
     def test_reaudit_rejects_other_host(self):
         self.file('/etc/group');self.assertEqual(self.audit('7.1.3').returncode,0);baseline=self.latest()
         other=self.base/'other-host';other.mkdir();self.env['CIS_TEST_ROOT']=str(other)
-        c=self.call('wrappers/reaudit.sh','--baseline',baseline);self.assertEqual(c.returncode,2);self.assertIn('another host',c.stderr)
+        c=self.call('commands/reaudit.sh','--baseline',baseline);self.assertEqual(c.returncode,2);self.assertIn('another host',c.stderr)
 
     def test_reaudit_requires_baseline(self):
-        self.assertEqual(self.call('wrappers/reaudit.sh').returncode,2)
+        self.assertEqual(self.call('commands/reaudit.sh').returncode,2)
 
     def test_dry_remediation_preserves_file_and_exit(self):
         p=self.file('/etc/group','unchanged',0o664);self.audit('7.1.3');baseline=self.latest()
-        c=self.call('wrappers/remediate.sh','--baseline',baseline,'--rule','7.1.3')
+        c=self.call('commands/remediate.sh','--baseline',baseline,'--rule','7.1.3')
         self.assertEqual(c.returncode,3,c.stdout+c.stderr);self.assertEqual(self.rows()[0]['status'],'SKIPPED')
         self.assertEqual(p.read_text(),'unchanged');self.assertEqual(p.stat().st_mode&0o777,0o664)
 
     def test_apply_refuses_fixture_even_if_root(self):
         self.file('/etc/group',mode=0o664);self.audit('7.1.3');baseline=self.latest()
-        c=self.call('wrappers/remediate.sh','--baseline',baseline,'--rule','7.1.3','--apply')
+        c=self.call('commands/remediate.sh','--baseline',baseline,'--rule','7.1.3','--apply')
         self.assertEqual(c.returncode,2);self.assertIn('no fixture mode',c.stderr)
 
     def test_manual_cannot_be_selected_for_automatic_remediation(self):
-        c=self.call('wrappers/remediate.sh','--rule','3.1.1');self.assertEqual(c.returncode,2)
+        c=self.call('commands/remediate.sh','--rule','3.1.1');self.assertEqual(c.returncode,2)
 
     def prepare_manual(self):
         self.mock('ip','echo "inet6 ::1/128 scope host"\n')
@@ -111,31 +111,31 @@ else exec /usr/bin/stat "$@"; fi
 
     def test_manual_pending_then_human_pass_csv_roundtrip(self):
         run=self.prepare_manual();reason='Approved, reason "quoted"\nSecond line'
-        c=self.call('wrappers/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Member 2','--reason',reason)
+        c=self.call('commands/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Member 2','--reason',reason)
         self.assertEqual(c.returncode,0,c.stdout+c.stderr)
         with (run/'reviews.csv').open(newline='') as f:review=list(csv.DictReader(f))[0]
         self.assertEqual(review['reason'],reason);self.assertEqual(self.rows(run)[0]['status'],'PASS')
-        self.assertEqual(self.call('wrappers/summary.sh','--run',run).returncode,0)
+        self.assertEqual(self.call('commands/summary.sh','--run',run).returncode,0)
 
     def test_manual_human_fail_preserves_exit_one(self):
         run=self.prepare_manual()
-        c=self.call('wrappers/review.sh','--run',run,'--rule','3.1.1','--status','FAIL','--reviewer','Reviewer','--reason','Policy not met')
+        c=self.call('commands/review.sh','--run',run,'--rule','3.1.1','--status','FAIL','--reviewer','Reviewer','--reason','Policy not met')
         self.assertEqual(c.returncode,1);self.assertEqual(self.rows(run)[0]['status'],'FAIL')
 
     def test_tampered_evidence_cannot_be_reviewed(self):
         run=self.prepare_manual();(run/'evidence/3.1.1.txt').write_text('changed')
-        c=self.call('wrappers/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Reviewer','--reason','Approve')
+        c=self.call('commands/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Reviewer','--reason','Approve')
         self.assertEqual(c.returncode,2);self.assertIn('evidence changed',c.stderr);self.assertFalse((run/'reviews.csv').exists())
 
     def test_forged_manual_pass_without_decision_rejected(self):
         run=self.prepare_manual();rows=self.rows(run);rows[0]['status']='PASS'
         with (run/'results.csv').open('w',newline='') as f:w=csv.DictWriter(f,fieldnames=report.FIELDS);w.writeheader();w.writerows(rows)
-        c=self.call('wrappers/summary.sh','--run',run);self.assertEqual(c.returncode,2);self.assertIn('human decision',c.stderr)
+        c=self.call('commands/summary.sh','--run',run);self.assertEqual(c.returncode,2);self.assertIn('human decision',c.stderr)
 
     def test_incomplete_report_cannot_be_baseline(self):
         self.reports.mkdir();run=self.reports/'partial'
         self.assertEqual(self.py('init','--run',run,'--action','audit','--ids','7.1.1,7.1.3').returncode,0)
-        c=self.call('wrappers/reaudit.sh','--baseline',run);self.assertEqual(c.returncode,2);self.assertIn('incomplete',c.stderr)
+        c=self.call('commands/reaudit.sh','--baseline',run);self.assertEqual(c.returncode,2);self.assertIn('incomplete',c.stderr)
 
     def test_duplicate_append_rejected(self):
         self.file('/etc/group');self.audit('7.1.3');run=self.latest()
@@ -252,29 +252,29 @@ remediate_one 7.1.3
         config=self.base/'lab.env';config.write_text("CIS_JOURNAL_POLICY_NOTE='first policy'\n");config.chmod(0o600)
         self.env['CIS_CONFIG']=str(config);self.assertEqual(self.audit('7.1.3').returncode,0)
         run=self.latest();config.write_text("CIS_JOURNAL_POLICY_NOTE='changed policy'\n")
-        self.assertEqual(self.call('wrappers/reaudit.sh','--baseline',run).returncode,2)
+        self.assertEqual(self.call('commands/reaudit.sh','--baseline',run).returncode,2)
 
     def test_missing_record_rejected_despite_complete_flag(self):
         self.file('/etc/group');self.audit('7.1.3');run=self.latest()
         with (run/'results.csv').open('w',newline='') as f:csv.DictWriter(f,fieldnames=report.FIELDS).writeheader()
-        self.assertEqual(self.call('wrappers/summary.sh','--run',run).returncode,2)
+        self.assertEqual(self.call('commands/summary.sh','--run',run).returncode,2)
 
     def test_error_exit_survives_csv_export(self):
         c=self.audit('7.1.3');self.assertEqual(c.returncode,2)
         run=self.latest();self.assertTrue((run/'results.csv').is_file())
-        self.assertEqual(self.call('wrappers/summary.sh','--run',run).returncode,2)
+        self.assertEqual(self.call('commands/summary.sh','--run',run).returncode,2)
 
     def test_report_status_matches_action(self):
         self.file('/etc/group');self.audit('7.1.3');run=self.latest();rows=self.rows(run);rows[0]['status']='FIXED'
         with (run/'results.csv').open('w',newline='') as f:w=csv.DictWriter(f,fieldnames=report.FIELDS);w.writeheader();w.writerows(rows)
-        self.assertEqual(self.call('wrappers/summary.sh','--run',run).returncode,2)
+        self.assertEqual(self.call('commands/summary.sh','--run',run).returncode,2)
 
     def test_manual_decision_not_carried_to_new_measurement(self):
         run=self.prepare_manual()
-        c=self.call('wrappers/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Member','--reason','Approved')
+        c=self.call('commands/review.sh','--run',run,'--rule','3.1.1','--status','PASS','--reviewer','Member','--reason','Approved')
         self.assertEqual(c.returncode,0)
         existing={p.parent for p in self.runs()}
-        c=self.call('wrappers/reaudit.sh','--baseline',run)
+        c=self.call('commands/reaudit.sh','--baseline',run)
         new={p.parent for p in self.runs()}-existing
         self.assertEqual(len(new),1)
         self.assertEqual(c.returncode,3);self.assertEqual(self.rows(new.pop())[0]['status'],'PENDING')
@@ -330,8 +330,8 @@ remediate_one 7.1.3
 
     def test_remediation_report_not_accepted_as_measurement_baseline(self):
         self.file('/etc/group',mode=0o664);self.audit('7.1.3');base=self.latest()
-        self.call('wrappers/remediate.sh','--baseline',base,'--rule','7.1.3');rem=self.latest()
-        self.assertEqual(self.call('wrappers/reaudit.sh','--baseline',rem).returncode,2)
+        self.call('commands/remediate.sh','--baseline',base,'--rule','7.1.3');rem=self.latest()
+        self.assertEqual(self.call('commands/reaudit.sh','--baseline',rem).returncode,2)
 
     def test_network_confirmation_cannot_be_shortcut_in_fixture(self):
         self.reports.mkdir();run=self.reports/'network-run'

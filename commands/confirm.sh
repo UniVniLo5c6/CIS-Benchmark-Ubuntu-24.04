@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$root/lib/run.sh" || exit 2
 . "$root/lib/network.sh" || exit 2
 [[ $# == 2 && $1 == --run && $EUID == 0 && -z ${CIS_TEST_ROOT:-} ]] || {
-    echo 'Usage: sudo bash wrappers/confirm.sh --run REMEDIATION_RUN_DIR' >&2; exit 2;
+    echo 'Usage: sudo bash commands/confirm.sh --run REMEDIATION_RUN_DIR' >&2; exit 2;
 }
 run=$2
 metadata=$(python3 "$REPORT_TOOL" metadata --run "$run") || exit 2
