@@ -1,0 +1,28 @@
+flowchart TB
+    Local["Máy local của nhóm<br/>Git, SSH, khóa vockey giữ tại local"]
+    Repos["Internet / Ubuntu repositories"]
+    subgraph AWS["AWS Learner Lab · us-east-1"]
+        IGW["Internet Gateway<br/>igw-0f2b212258d33568b"]
+        subgraph VPC["Default VPC · 172.31.0.0/16"]
+            DNS["VPC DNS · 172.31.0.2"]
+            RT["Main route table<br/>172.31.0.0/16 → local<br/>0.0.0.0/0 → IGW"]
+            subgraph Subnet["Public subnet · 172.31.80.0/20 · us-east-1a"]
+                subgraph SG["SG dùng chung: cis-benchmark-fresh-sg<br/>Inbound 22: 0.0.0.0/0 và self · 6514: self"]
+                    C["Controller-02 · Ubuntu 24.04<br/>Public 13.220.157.220<br/>Private 172.31.90.33<br/>SSH, rsyslog receiver, lưu báo cáo<br/>UFW inactive"]
+                    subgraph Victim["Victim-02 · Ubuntu 24.04 · t3.small<br/>Public 18.207.210.56 · Private 172.31.82.222"]
+                        Engine["Bash audit / remediation / reaudit<br/>SSH chỉ nghe 172.31.82.222:22<br/>UFW deny in/out, có allowlist"]
+                        Apps["Docker network=host, dịch vụ nghe loopback<br/>Nginx 127.0.0.1:8080<br/>WordPress / Apache 127.0.0.1:8081<br/>MariaDB 127.0.0.1:13306"]
+                    end
+                end
+            end
+        end
+    end
+    Local -->|"SSH TCP 22 qua public IPv4"| C
+    C -->|"SSH TCP 22 qua private IPv4"| Engine
+    Engine -->|"CSV và evidence qua SSH"| C
+    Engine -->|"Log tag cis-nginx · TLS TCP 6514"| C
+    Engine -->|"DNS TCP/UDP 53"| DNS
+    C -->|"Egress theo route table"| IGW
+    Engine -->|"HTTP/HTTPS theo allowlist UFW"| IGW
+    IGW --> Repos
+    RT -.-> IGW

@@ -19,6 +19,17 @@ legacy/ansible/ Bản Ansible gốc để truy nguồn; không nằm trên đư�
 
 Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, gọi engine và trả exit code; không nhét phép kiểm tra của từng rule vào wrapper. Re-audit gọi lại đúng script trong `audit/`, không có bản sao logic.
 
+## Triển khai lên AWS hiện có
+
+Cặp đang dùng là Controller-02 và Victim-02. Xem [runbook triển khai](deployment/README.md),
+[sơ đồ mạng và hiện trạng AWS](docs/NETWORK.md), [Mermaid hiện trạng](docs/network-current.mmd)
+và [Mermaid đề xuất](docs/network-proposed.mmd). Hai máy cùng public subnet; Controller
+là SSH jump/receiver, không phải router. Không dùng OpenTofu trong luồng này.
+
+`deployment/package-release.sh` đóng gói một commit và SHA-256, giữ Git identity,
+không mang cấu hình local hoặc credential. `deployment/ssh_config.example` là inventory
+SSH mẫu để triển khai qua Controller; IP cần được xác minh lại trước khi dùng.
+
 ## Chuẩn bị
 
 Chạy trên Ubuntu 24.04, Bash 4+ và Python 3. Các phép đo còn cần công cụ hệ thống tương ứng: `stat`, `findmnt`, `sysctl`, `systemctl`, `ss`, `apt-config`, `dpkg-query`, `modprobe`, `getfacl`, `auditctl`… Thiếu công cụ/quyền đọc phải là ERROR, không phải PASS.

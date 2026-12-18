@@ -1,0 +1,21 @@
+flowchart LR
+    Local["Máy local<br/>SSH key, Git, đóng gói release"]
+    subgraph AWS["AWS hiện có · us-east-1 · VPC 172.31.0.0/16"]
+        subgraph Subnet["Giữ public subnet 172.31.80.0/20<br/>Giữ public IPv4 cho egress qua IGW"]
+            subgraph SGC["SG Controller — đề xuất<br/>22 chỉ từ IP quản trị /32<br/>6514 chỉ từ SG Victim"]
+                C["Controller-02<br/>SSH jump, rsyslog, báo cáo"]
+            end
+            subgraph SGV["SG Victim — đề xuất<br/>22 chỉ từ SG Controller<br/>Không mở cổng ứng dụng ra Internet"]
+                V["Victim-02<br/>Release Bash + cấu hình riêng<br/>Audit → đánh giá → remediation → reaudit"]
+                Apps["Ứng dụng demo chỉ nghe loopback<br/>Xem qua SSH tunnel"]
+            end
+        end
+        IGW["IGW hiện có<br/>Egress trực tiếp, không qua Controller"]
+    end
+    Local -->|"SSH 22"| C
+    C -->|"SSH 22, chép release, gọi Bash"| V
+    V -->|"CSV + evidence qua SSH"| C
+    V -->|"TLS 6514"| C
+    C --> IGW
+    V --> IGW
+    V --- Apps

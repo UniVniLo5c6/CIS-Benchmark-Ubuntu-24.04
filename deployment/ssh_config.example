@@ -1,0 +1,21 @@
+# Copy to deployment/ssh_config.local, chmod 600, then verify CURRENT AWS IPs.
+# Use: ssh -F deployment/ssh_config.local cis-controller-02
+# Use: ssh -F deployment/ssh_config.local cis-victim-02
+Host cis-controller-02
+    HostName 13.220.157.220
+    User ubuntu
+    Port 22
+    IdentityFile ~/.ssh/vockey.pem
+    IdentitiesOnly yes
+    ForwardAgent no
+    StrictHostKeyChecking ask
+
+Host cis-victim-02
+    HostName 172.31.82.222
+    User ubuntu
+    Port 22
+    IdentityFile ~/.ssh/vockey.pem
+    IdentitiesOnly yes
+    ForwardAgent no
+    StrictHostKeyChecking ask
+    ProxyJump cis-controller-02

@@ -117,3 +117,6 @@ cis-log-pki*/
 !/reports/.gitkeep
 /legacy/ansible/reports/*
 !/legacy/ansible/reports/.gitkeep
+
+# Operator-specific SSH inventory
+/deployment/ssh_config.local

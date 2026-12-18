@@ -8,8 +8,11 @@ và lỗi syntax rsyslog vẫn trả ERROR. Test đã tái hiện lỗi trước
 
 Audit live trên Victim-02 trước bản sửa đã thu đủ 28 mục: 16 PASS, 3 FAIL,
 2 ERROR, 7 PENDING. Một ERROR do thiếu getfacl, một do parser đọc queue.type
-thành type. Lượt kiểm chứng sau sửa được ghi trong tài liệu triển khai và báo cáo
-riêng; kết quả fixture dưới đây là lịch sử của bản refactor ban đầu.
+thành type. Sau triển khai commit 3d3dafd và cài acl trên Victim-02, reaudit đủ
+28 mục cho **17 PASS, 3 FAIL, 0 ERROR, 8 PENDING**. Kết quả và đường dẫn run được
+ghi trong [runbook triển khai](../deployment/README.md). Ba FAIL chưa được sửa,
+Manual chưa được người duyệt kết luận. Kết quả fixture dưới đây là lịch sử của
+bản refactor ban đầu; các giới hạn ở phần cuối mô tả thời điểm kiểm chứng đó.
 
 ## Kiểm chứng ban đầu
 
