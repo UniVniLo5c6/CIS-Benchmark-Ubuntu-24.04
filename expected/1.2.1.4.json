@@ -1,0 +1,11 @@
+{
+  "id": "1.2.1.4",
+  "type": "Automated",
+  "criterion": "Mode=755 or more restrictive, UID=0, GID=0",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 134,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "Directory=/etc/apt/trusted\\.gpg\\.d Mode=\\d+ UID=0 GID=0"
+  ]
+}

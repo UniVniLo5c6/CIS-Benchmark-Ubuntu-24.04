@@ -57,6 +57,23 @@ else exec /usr/bin/stat "$@"; fi
             self.assertTrue((ROOT/'audit'/f'{rid}.sh').is_file())
             if row['type']=='Automated':self.assertTrue((ROOT/'remediation'/f'{rid}.sh').is_file())
 
+    def test_expected_contracts_cover_only_automated_rules(self):
+        cat=report.catalog()
+        files={p.stem for p in (ROOT/'expected').glob('*.json')}
+        self.assertEqual(files,{rid for rid,row in cat.items() if row['type']=='Automated'})
+        for rid in files:
+            contract=json.loads((ROOT/'expected'/f'{rid}.json').read_text())
+            self.assertEqual(contract['id'],rid)
+            self.assertTrue(contract['pass_stdout_patterns'])
+
+    def test_success_exit_without_expected_output_fails_closed(self):
+        output=self.base/'audit-output.txt'
+        output.write_text('unrelated output\n')
+        cmd=['python3',str(ROOT/'lib/expected.py'),'--rule','1.5.7','--output',str(output),'--audit-rc','0']
+        self.assertEqual(subprocess.run(cmd,capture_output=True).returncode,1)
+        output.write_text('Apport state=inactive\n')
+        self.assertEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+
     def test_permission_states_and_bitmask(self):
         p=self.file('/etc/group','root:x:0:\n')
         for mode,status,rc in [(0o644,'PASS',0),(0o600,'PASS',0),(0o664,'FAIL',1),(0o641,'FAIL',1),(0o4755,'FAIL',1)]:

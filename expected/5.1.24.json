@@ -1,0 +1,11 @@
+{
+  "id": "5.1.24",
+  "type": "Automated",
+  "criterion": "Configured and runtime ListenAddress match CIS_VICTIM_IP:CIS_EXPECT_SSH_PORT from approved lab config",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 585,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "Configured=\\S+ Runtime=\\S+ Expected=\\S+"
+  ]
+}

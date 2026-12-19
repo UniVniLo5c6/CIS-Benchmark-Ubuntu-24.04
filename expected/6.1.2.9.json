@@ -1,0 +1,11 @@
+{
+  "id": "6.1.2.9",
+  "type": "Automated",
+  "criterion": "StreamDriver=gtls",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 766,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "gtls configured; delivery and peer authentication require separate service verification"
+  ]
+}

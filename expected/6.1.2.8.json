@@ -1,0 +1,11 @@
+{
+  "id": "6.1.2.8",
+  "type": "Automated",
+  "criterion": "Package=rsyslog-gnutls, Installed=True",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 764,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "Package=rsyslog-gnutls Status=install ok installed"
+  ]
+}

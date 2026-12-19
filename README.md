@@ -5,6 +5,8 @@
 [remediation/](remediation/README.md) là sửa theo ID;
 [reports/](reports/README.md) là định dạng output;
 [reference/](reference/README.md) là trang và trạng thái đối chiếu PDF CIS v2.0.0.
+[expected/](expected/README.md) là điều kiện output của 20 mục Automated;
+đây là bản diễn giải của repo, chưa xác nhận nguyên văn CIS.
 Topo `-v3` đang chạy ở [network-v3.mmd](docs/network-v3.mmd); cách hiểu và
 làm lại cho đồ án ở [LAM_LAI_V3.md](deployment/LAM_LAI_V3.md). Thông số AWS
 và kết quả kiểm chứng ở [AWS_V3.md](deployment/AWS_V3.md).
@@ -17,6 +19,7 @@ Phạm vi lấy từ upstream `0dfd3fe`. Giữ các mục Member 1 **1.1.1.1, 1.
 
 ```text
 defaults/       Giá trị mong đợi, cấu hình lab mẫu, reference và nguồn
+expected/       Hợp đồng output theo ID cho các mục Automated
 audit/          20 script kiểm tra + 8 script thu minh chứng Manual
 remediation/    20 script sửa Automated, có guard khi chạy trực tiếp
 commands/       audit, reaudit, remediate, review, summary, confirm
@@ -27,6 +30,20 @@ legacy/ansible/ Bản Ansible gốc để truy nguồn; không nằm trên đư�
 ```
 
 Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, gọi engine và trả exit code; không nhét phép kiểm tra của từng rule vào wrapper. Re-audit gọi lại đúng script trong `audit/`, không có bản sao logic.
+
+## Một control đi qua ba bước
+
+Với `1.5.7`, `audit/1.5.7.sh` đọc trạng thái Apport và ghi stdout nguyên dạng
+vào `evidence/1.5.7.txt`. `expected/1.5.7.json` mô tả điều kiện và mẫu output
+được chấp nhận trong **repo adaptation**. Runner kết hợp mã thoát của script
+và mẫu output: 0 + khớp là PASS, 1 hoặc output lệch là FAIL, lỗi thực thi là
+ERROR. Mục Manual chỉ thu minh chứng và để người đánh giá quyết định.
+
+`remediation/1.5.7.sh` chỉ được gọi khi pre-check FAIL và có `--apply`.
+Dry run là SKIPPED; nếu pre-check đã đạt là ALREADY_COMPLIANT. Sau sửa,
+runner gọi lại chính script audit: đạt thì FIXED, còn FAIL thì FAILED.
+`reaudit` tạo lượt đo độc lập và `comparison.csv`; PASS của lượt này là kết
+quả đánh giá sau sửa. Xem cả điều kiện, stdout và stderr bằng `cis-show 1.5.7`.
 
 ## Triển khai lên AWS hiện có
 

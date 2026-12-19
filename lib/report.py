@@ -24,6 +24,7 @@ def digest(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def fingerprint():
     config=Path(os.environ.get('CIS_CONFIG',str(ROOT/'defaults/lab.env')))
     data=b''.join((ROOT/'defaults'/n).read_bytes() for n in ['controls.csv','expected.env'])
+    data+=b''.join(p.name.encode()+b'\0'+p.read_bytes() for p in sorted((ROOT/'expected').glob('*.json')))
     return hashlib.sha256(data+(config.read_bytes() if config.is_file() else b'')).hexdigest()
 def catalog():
     with (ROOT/'defaults/controls.csv').open(newline='') as f:rows=list(csv.DictReader(f))
@@ -103,7 +104,7 @@ def init(a):
     except subprocess.SubprocessError:commit='unavailable'
     try:dirty=bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True,stderr=subprocess.DEVNULL))
     except subprocess.SubprocessError:dirty=None
-    files=sorted(p for folder in ['audit','remediation','lib','commands'] for p in (ROOT/folder).glob('*') if p.suffix in ['.sh','.py'])
+    files=sorted(p for folder in ['audit','remediation','lib','commands','expected'] for p in (ROOT/folder).glob('*') if p.suffix in ['.sh','.py','.json'])
     tree_hash=hashlib.sha256(b''.join(str(p.relative_to(ROOT)).encode()+b'\0'+p.read_bytes() for p in files)).hexdigest()
     m=dict(run_id=run.name,host=socket.gethostname(),host_id=host_id(),effective_uid=os.geteuid(),action=a.action,expected_ids=ids,definition_sha256=fingerprint(),source_commit=commit,source_dirty=dirty,source_tree_sha256=tree_hash,started_at=now(),complete=False,ssh_connection=os.environ.get('CIS_ORIGINAL_SSH_CONNECTION',''),fixture=bool(os.environ.get('CIS_TEST_ROOT')))
     save_meta(run,m);write_csv(run/'results.csv',[]);return 0

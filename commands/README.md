@@ -11,6 +11,11 @@
 | `remote.py` | SSH inventory, cấu hình lab, commit | triển khai lên Victim; sao report về Controller/local | output Victim nguyên dạng |
 | `show.py` | bản sao run đã thu | không ghi | bảng kết quả hoặc output một ID |
 
+Với mỗi ID Automated, `expected/<ID>.json` chứa criterion và các mẫu output
+phải xuất hiện khi audit script trả mã 0. `cis-show ID` in cả điều kiện đó,
+output gốc và stderr. `FIXED` chỉ là post-check sau sửa; `SKIPPED` là chưa sửa;
+reaudit `PASS` mới là phép đo riêng sau sửa.
+
 Ví dụ trên Victim: `sudo bash commands/audit.sh --rule 7.1.3`.
 Ví dụ trên local: `python3 commands/remote.py audit --rule 7.1.3 --ssh-config ... --config ... --output ...`.
 Xem [hướng dẫn chạy từ xa](../deployment/REMOTE_WORKFLOW.md).
@@ -26,6 +31,12 @@ Controller, `~/.bashrc` đặt đường dẫn cấu hình ở `~/.ssh/cis-v3.co
 thêm `--apply`. Muốn chọn lab `-02`, đặt lại `CIS_ALIAS_HOST`,
 `CIS_ALIAS_CONTROLLER`, `CIS_ALIAS_SSH_CONFIG` và `CIS_ALIAS_LAB_CONFIG`
 trước khi source file.
+`cis-refresh` chạy **trên máy local có AWS credential**, lấy IPv4 public hiện
+tại và chỉ thêm SSH 22 vào Security Group của `cis-controller-v3` khi thiếu.
+Mặc định chỉ chấp nhận IP OVPN `103.232.121.60`; `cis-refresh --check` chỉ xem,
+`cis-refresh --allow-new-ip` cho phép IP khác khi OVPN đổi. Lệnh không xóa
+rule cũ. Không chạy trên Controller vì IP xuất phát từ đó không phải IP OVPN
+của thành viên.
 `cis-show` không đối số chọn lượt audit/reaudit đầy đủ mới nhất; `cis-show ID`
 chọn lượt audit/reaudit mới nhất có ID đó. Đưa đường dẫn run cụ thể để xem
 kết quả remediation.

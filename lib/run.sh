@@ -37,6 +37,10 @@ capture_audit() {
     bash "$CIS_PROJECT_ROOT/audit/$id.sh" > "$out" 2> "$err"
     AUDIT_RC=$?
     [[ $phase == before ]] && cp "$out" "$RUN_DIR/evidence/$id.txt"
+    if [[ ${RULE_TYPE[$id]} == Automated ]]; then
+        python3 "$CIS_PROJECT_ROOT/lib/expected.py" --rule "$id" --output "$out" --audit-rc "$AUDIT_RC" 2>> "$err"
+        AUDIT_RC=$?
+    fi
 }
 
 append_result() {

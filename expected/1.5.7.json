@@ -1,0 +1,11 @@
+{
+  "id": "1.5.7",
+  "type": "Automated",
+  "criterion": "Apport disabled or absent, Service=not-active",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 191,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "Apport state=(?!active\\b|activating\\b)\\S+"
+  ]
+}

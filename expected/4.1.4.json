@@ -1,0 +1,12 @@
+{
+  "id": "4.1.4",
+  "type": "Automated",
+  "criterion": "deny (outgoing) or reject (outgoing)",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 524,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "Status: active",
+    "Default:.*(?:deny|reject) \\(outgoing\\)"
+  ]
+}

@@ -3,6 +3,7 @@
 import argparse
 import csv
 import hashlib
+import json
 from pathlib import Path
 import sys
 
@@ -25,6 +26,12 @@ def main():
             raise ValueError("evidence changed or missing: " + row["id"])
         print(f"{row['id']:14} {row['status']:22} {row['reason'] or row['actual'][:100]}")
         if a.rule:
+            contract = Path(__file__).resolve().parents[1] / "expected" / (a.rule + ".json")
+            if contract.is_file():
+                expected = json.loads(contract.read_text())
+                print(f"\n--- EXPECTED (repo adaptation; CIS page {expected['benchmark_printed_page']}) ---")
+                print(expected['criterion'])
+                print('Output patterns:', *expected['pass_stdout_patterns'], sep='\n  ')
             for label, path in (("STDOUT", run / "evidence" / (a.rule + ".txt")),
                                 ("STDERR", run / "stderr" / (a.rule + ".log"))):
                 print(f"\n--- {label}: {path} ---")

@@ -1,0 +1,11 @@
+{
+  "id": "6.1.2.1",
+  "type": "Automated",
+  "criterion": "Package=rsyslog, Installed=True",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 750,
+  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
+  "pass_stdout_patterns": [
+    "Package=rsyslog Status=install ok installed"
+  ]
+}

@@ -71,6 +71,7 @@ PY
 cis-connect() { ssh -F "$CIS_ALIAS_SSH_CONFIG" "$CIS_ALIAS_CONTROLLER" "$@"; }
 cis-ssh() { ssh -F "$CIS_ALIAS_SSH_CONFIG" "$CIS_ALIAS_HOST" "$@"; }
 cis-logger() { ssh -F "$CIS_ALIAS_SSH_CONFIG" "$CIS_ALIAS_LOGGER" "$@"; }
+cis-refresh() { bash "$CIS_ALIAS_ROOT/commands/refresh-ssh-ip.sh" "$@"; }
 
 cis-ip() {
     if command -v aws >/dev/null; then

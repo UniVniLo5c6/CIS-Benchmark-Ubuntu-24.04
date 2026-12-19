@@ -5,6 +5,7 @@ Một thư mục chứa các loại dữ liệu khác nhau, tách rõ vai trò:
 | File | Vai trò | Được dùng để kết luận PASS? |
 |---|---|---|
 | expected.env | Các giá trị số mong đợi được chuyển từ task/script repo gốc | Có, qua hàm kiểm tra tương ứng |
+| ../expected/<ID>.json | Điều kiện output của mỗi mục Automated | Có, kết hợp mã thoát audit; vẫn là bản diễn giải repo |
 | controls.csv | ID, member, loại, tên, expected mô tả và provenance | Phạm vi/báo cáo; không thực thi chuỗi expected như code |
 | lab.env.example → lab.env | IP, TLS peer, port, DNS và ghi chú chính sách lab | Chỉ với điều kiện cần bối cảnh tương ứng |
 | ubuntu-reference.csv | Giá trị “default” được nguồn gốc khai báo | Không; đây không phải baseline đã đo hay tài liệu AMI đã xác minh |
