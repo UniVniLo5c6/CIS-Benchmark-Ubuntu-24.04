@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,8 @@ def compact(value, limit=120):
     return value if len(value) <= limit else value[:limit - 1] + "…"
 
 
-def brief_report(rows, action, host, run_id, *, color=False):
+def brief_report(rows, action, host, run_id, *, color=False, width=None):
+    width = width or shutil.get_terminal_size(fallback=(100, 24)).columns
     with (ROOT / "defaults/controls.csv").open(newline="") as source:
         titles = {row["id"]: row["title"] for row in csv.DictReader(source)}
     print(f"{action.upper()} {host} | Run: {run_id}")
@@ -34,7 +36,7 @@ def brief_report(rows, action, host, run_id, *, color=False):
     for row in rows:
         status = row["status"]
         counts[status] = counts.get(status, 0) + 1
-        label = f"[{status}]".ljust(22)
+        label = f"[{status}]"
         if color and status in COLORS:
             label = f"\033[{COLORS[status]}m{label}\033[0m"
         output_label = "Output:"
@@ -42,10 +44,14 @@ def brief_report(rows, action, host, run_id, *, color=False):
         if color:
             output_label = f"\033[34m{output_label}\033[0m"
             expected_label = f"\033[34m{expected_label}\033[0m"
-        actual = compact(row.get("actual"))
-        expected = compact(row.get("expected"))
-        print(f"{label} {row['id']:<14} {titles.get(row['id'], '')} | "
-              f"{output_label} {actual} | {expected_label} {expected}")
+        actual = compact(row.get("actual"), max(12, width - 16))
+        expected = compact(row.get("expected"), max(12, width - 16))
+        print(f"{label} {row['id']}  {titles.get(row['id'], '')}")
+        if len(actual) + len(expected) + len("  Output:   |  Expected: ") <= width:
+            print(f"  {output_label} {actual}  |  {expected_label} {expected}")
+        else:
+            print(f"  {output_label} {actual}")
+            print(f"  {expected_label} {expected}")
     print(f"{len(rows)} records | " + " ".join(f"{key}={counts[key]}" for key in sorted(counts)))
 
 
@@ -99,6 +105,7 @@ def main():
     commit = call(["git", "-C", str(ROOT), "rev-parse", "--verify",
                    "--end-of-options", a.commit + "^{commit}"],
                   stdout=subprocess.PIPE, text=True).stdout.strip()
+    print(f"Running {a.action} on {a.host}...", flush=True)
     with tempfile.TemporaryDirectory(prefix="cis-deploy-") as temp:
         work = Path(temp)
         call(["bash", str(ROOT / "deployment/package-release.sh"), str(work), commit],

@@ -36,6 +36,16 @@ class AssessmentTests(unittest.TestCase):
         self.assertIn('Ensure weak dependencies are configured',shown)
         self.assertIn('\x1b[34mOutput:\x1b[0m Recommends=1 Suggests=0',shown)
         self.assertIn('\x1b[34mExpected:\x1b[0m Recommends=0 Suggests=0',shown)
+
+    def test_brief_console_splits_long_values(self):
+        rows=[{'id':'1.2.1.2','status':'FAIL','actual':'A' * 100,
+               'expected':'B' * 100}]
+        buf=io.StringIO()
+        with redirect_stdout(buf):remote.brief_report(rows,'audit','cis-victim-v3','run123',width=60)
+        shown=buf.getvalue()
+        self.assertIn('\n  Output: ',shown)
+        self.assertIn('\n  Expected: ',shown)
+        self.assertIn('…',shown)
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(prefix='cis-fixture-')
         self.base=Path(self.tmp.name);self.fixture=self.base/'host';self.fixture.mkdir()
