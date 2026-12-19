@@ -15,7 +15,9 @@ Với mỗi ID Automated, `expected/<ID>.json` chứa criterion và các mẫu o
 phải xuất hiện khi audit script trả mã 0. `cis-show ID` in cả điều kiện đó,
 output gốc và stderr. `FIXED` chỉ là post-check sau sửa; `SKIPPED` là chưa sửa;
 reaudit `PASS` mới là phép đo riêng sau sửa.
-Console mặc định in gọn và tự tô màu trạng thái trong terminal; `NO_COLOR=1`
+Console mặc định in từng tiêu chí với `Output` thực tế và `Expected`; phần dài
+được rút gọn trên màn hình, còn bản đầy đủ nằm trong report. Trạng thái và hai
+nhãn Output/Expected tự tô màu trong terminal; `NO_COLOR=1`
 tắt màu. Thêm `--verbose` để hiện log đầy đủ. Report luôn giữ stdout/stderr gốc.
 
 Ví dụ trên Victim: `sudo bash commands/audit.sh --rule 7.1.3`.

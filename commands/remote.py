@@ -21,6 +21,11 @@ COLORS = {"PASS": "32", "FIXED": "32", "ALREADY_COMPLIANT": "32",
           "PENDING_CONFIRMATION": "33"}
 
 
+def compact(value, limit=120):
+    value = " ".join((value or "").split())
+    return value if len(value) <= limit else value[:limit - 1] + "…"
+
+
 def brief_report(rows, action, host, run_id, *, color=False):
     with (ROOT / "defaults/controls.csv").open(newline="") as source:
         titles = {row["id"]: row["title"] for row in csv.DictReader(source)}
@@ -32,7 +37,15 @@ def brief_report(rows, action, host, run_id, *, color=False):
         label = f"[{status}]".ljust(22)
         if color and status in COLORS:
             label = f"\033[{COLORS[status]}m{label}\033[0m"
-        print(f"{label} {row['id']:<14} {titles.get(row['id'], '')}")
+        output_label = "Output:"
+        expected_label = "Expected:"
+        if color:
+            output_label = f"\033[34m{output_label}\033[0m"
+            expected_label = f"\033[34m{expected_label}\033[0m"
+        actual = compact(row.get("actual"))
+        expected = compact(row.get("expected"))
+        print(f"{label} {row['id']:<14} {titles.get(row['id'], '')} | "
+              f"{output_label} {actual} | {expected_label} {expected}")
     print(f"{len(rows)} records | " + " ".join(f"{key}={counts[key]}" for key in sorted(counts)))
 
 

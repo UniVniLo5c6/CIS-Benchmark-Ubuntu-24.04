@@ -22,9 +22,11 @@ remote=importlib.util.module_from_spec(remote_spec);remote_spec.loader.exec_modu
 
 
 class AssessmentTests(unittest.TestCase):
-    def test_brief_console_keeps_status_and_hides_raw_evidence(self):
-        rows=[{'id':'1.5.7','status':'PASS','actual':'secret raw evidence'},
-              {'id':'1.2.1.2','status':'FAIL','actual':'secret raw evidence'}]
+    def test_brief_console_shows_actual_and_expected(self):
+        rows=[{'id':'1.5.7','status':'PASS','actual':'Apport enabled=0',
+               'expected':'Apport disabled'},
+              {'id':'1.2.1.2','status':'FAIL','actual':'Recommends=1 Suggests=0',
+               'expected':'Recommends=0 Suggests=0'}]
         buf=io.StringIO()
         with redirect_stdout(buf):remote.brief_report(rows,'audit','cis-victim-v3','run123',color=True)
         shown=buf.getvalue()
@@ -32,7 +34,8 @@ class AssessmentTests(unittest.TestCase):
         self.assertIn('\x1b[32m[PASS]',shown)
         self.assertIn('\x1b[31m[FAIL]',shown)
         self.assertIn('Ensure weak dependencies are configured',shown)
-        self.assertNotIn('secret raw evidence',shown)
+        self.assertIn('\x1b[34mOutput:\x1b[0m Recommends=1 Suggests=0',shown)
+        self.assertIn('\x1b[34mExpected:\x1b[0m Recommends=0 Suggests=0',shown)
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(prefix='cis-fixture-')
         self.base=Path(self.tmp.name);self.fixture=self.base/'host';self.fixture.mkdir()
