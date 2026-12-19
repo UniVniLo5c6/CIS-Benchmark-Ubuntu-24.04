@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Deploy a committed release via SSH, run a workflow on Victim, collect raw reports."""
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -14,6 +15,25 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 ID = re.compile(r"\d+(?:\.\d+)+\Z")
 SAFE_RUN = re.compile(r"[A-Za-z0-9T_-]+\Z")
+COLORS = {"PASS": "32", "FIXED": "32", "ALREADY_COMPLIANT": "32",
+          "FAIL": "31", "FAILED": "31", "ERROR": "31",
+          "PENDING": "33", "SKIPPED": "33", "NOT_APPLICABLE": "33",
+          "PENDING_CONFIRMATION": "33"}
+
+
+def brief_report(rows, action, host, run_id, *, color=False):
+    with (ROOT / "defaults/controls.csv").open(newline="") as source:
+        titles = {row["id"]: row["title"] for row in csv.DictReader(source)}
+    print(f"{action.upper()} {host} | Run: {run_id}")
+    counts = {}
+    for row in rows:
+        status = row["status"]
+        counts[status] = counts.get(status, 0) + 1
+        label = f"[{status}]".ljust(22)
+        if color and status in COLORS:
+            label = f"\033[{COLORS[status]}m{label}\033[0m"
+        print(f"{label} {row['id']:<14} {titles.get(row['id'], '')}")
+    print(f"{len(rows)} records | " + " ".join(f"{key}={counts[key]}" for key in sorted(counts)))
 
 
 def call(argv, **kwargs):
@@ -45,6 +65,7 @@ def main():
     p.add_argument("--member", choices=["member1", "member2", "member3", "member4"])
     p.add_argument("--baseline", help="run ID on the same Victim")
     p.add_argument("--apply", action="store_true")
+    p.add_argument("--verbose", action="store_true", help="show the complete remote console output")
     for flag in ("firewall", "ssh", "tls"):
         p.add_argument("--approve-" + flag, action="store_true")
     a = p.parse_args()
@@ -72,13 +93,13 @@ def main():
         archive = work / f"cis-assessment-{commit}.tar.gz"
         remote_base = f"/home/ubuntu/cis-assessment-releases/{commit}"
         q = shlex.quote
-        print(f"Deploy {commit} to {a.host}", flush=True)
+        if a.verbose: print(f"Deploy {commit} to {a.host}", flush=True)
         call(["ssh", *ssh_args(a.ssh_config), a.host,
               f"umask 077; mkdir -p {q(remote_base)} && tar -xzf - -C {q(remote_base)}"],
              input=archive.read_bytes())
         remote(a.ssh_config, a.host,
                f"test \"$(git -C {q(remote_base + '/source')} rev-parse HEAD)\" = {q(commit)}\n")
-        call(["scp", *ssh_args(a.ssh_config), str(a.config),
+        call(["scp", "-q", *ssh_args(a.ssh_config), str(a.config),
               f"{a.host}:{remote_base}/lab.env"])
         args = ["bash", f"{remote_base}/source/commands/{a.action}.sh",
                 "--reports-dir", f"{remote_base}/reports"]
@@ -97,10 +118,11 @@ def main():
                   "exit 0\n")
         result = remote(a.ssh_config, a.host, script, capture=True)
         output = result.stdout.decode(errors="replace")
-        print(output, end="", flush=True)
+        if a.verbose: print(output, end="", flush=True)
         matches = re.findall(r"Run directory: ([^\s]+)", output)
         codes = re.findall(r"REMOTE_EXIT=(\d+)", output)
         if len(matches) != 1 or len(codes) != 1 or not SAFE_RUN.fullmatch(Path(matches[0]).name):
+            if not a.verbose: print(output, end="", file=sys.stderr)
             raise RuntimeError("remote run did not return one valid run directory and exit code")
         run = Path(matches[0]); run_id = run.name
         if run.parent != Path(remote_base) / "reports":
@@ -121,7 +143,9 @@ def main():
                     raise RuntimeError("unsafe report archive")
             tf.extractall(target, filter="data")
         report = target / run_id
-        for row in __import__("csv").DictReader((report / "results.csv").open(newline="")):
+        with (report / "results.csv").open(newline="") as source:
+            rows = list(csv.DictReader(source))
+        for row in rows:
             evidence = report / row["evidence"]
             if not evidence.is_file() or hashlib.sha256(evidence.read_bytes()).hexdigest() != row["evidence_sha256"]:
                 raise RuntimeError(f"evidence checksum mismatch: {row['id']}")
@@ -131,9 +155,13 @@ def main():
         controller_dir = f"/home/ubuntu/cis-reports/{a.host}/{run_id}"
         remote(a.ssh_config, a.controller,
                f"set -e; umask 077; mkdir -p {q(controller_dir)}\n")
-        call(["scp", *ssh_args(a.ssh_config), str(target / "report.tar.gz"),
+        call(["scp", "-q", *ssh_args(a.ssh_config), str(target / "report.tar.gz"),
               f"{a.controller}:{controller_dir}/report.tar.gz"])
-        print("Controller archive:", controller_dir + "/report.tar.gz", flush=True)
+        if not a.verbose:
+            brief_report(rows, a.action, a.host, run_id,
+                         color=sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb")
+        else:
+            print("Controller archive:", controller_dir + "/report.tar.gz", flush=True)
         print("Collected:", report, flush=True)
         return int(codes[0])
 

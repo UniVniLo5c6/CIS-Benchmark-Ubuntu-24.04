@@ -8,13 +8,15 @@
 | `review.sh` | evidence của mục Manual | reviews.csv | quyết định và người duyệt |
 | `summary.sh` | run trên đúng Victim | không ghi | kiểm tra toàn vẹn, số trạng thái |
 | `confirm.sh` | run sửa network còn pending | confirmation.json | xác nhận đường SSH/dịch vụ mới |
-| `remote.py` | SSH inventory, cấu hình lab, commit | triển khai lên Victim; sao report về Controller/local | output Victim nguyên dạng |
+| `remote.py` | SSH inventory, cấu hình lab, commit | triển khai lên Victim; sao report về Controller/local | trạng thái, ID, tên tiêu chí, tổng kết; `--verbose` hiện log đầy đủ |
 | `show.py` | bản sao run đã thu | không ghi | bảng kết quả hoặc output một ID |
 
 Với mỗi ID Automated, `expected/<ID>.json` chứa criterion và các mẫu output
 phải xuất hiện khi audit script trả mã 0. `cis-show ID` in cả điều kiện đó,
 output gốc và stderr. `FIXED` chỉ là post-check sau sửa; `SKIPPED` là chưa sửa;
 reaudit `PASS` mới là phép đo riêng sau sửa.
+Console mặc định in gọn và tự tô màu trạng thái trong terminal; `NO_COLOR=1`
+tắt màu. Thêm `--verbose` để hiện log đầy đủ. Report luôn giữ stdout/stderr gốc.
 
 Ví dụ trên Victim: `sudo bash commands/audit.sh --rule 7.1.3`.
 Ví dụ trên local: `python3 commands/remote.py audit --rule 7.1.3 --ssh-config ... --config ... --output ...`.
