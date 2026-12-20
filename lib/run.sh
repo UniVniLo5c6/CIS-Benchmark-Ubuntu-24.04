@@ -74,10 +74,10 @@ backup_rule() {
     local -a files=()
     case $id in
         1.1.1.1) files=(/etc/modprobe.d/60-cramfs.conf) ;;
-        1.1.2.2.4) files=(/etc/fstab) ;;
-        1.2.1.2) files=(/etc/apt/apt.conf.d/60-no-weak-dependencies) ;;
+        1.1.1.2) files=(/etc/modprobe.d/60-freevxfs.conf) ;;
+        1.1.1.3) files=(/etc/modprobe.d/60-hfs.conf) ;;
         1.2.1.4) files=(/etc/apt/trusted.gpg.d) ;;
-        1.5.7) files=(/etc/default/apport) ;;
+        1.5.2) files=(/etc/sysctl.conf /etc/sysctl.d /etc/ufw/sysctl.conf) ;;
         3.3.1.*) files=(/etc/sysctl.conf /etc/sysctl.d /etc/ufw/sysctl.conf) ;;
         4.1.4) files=(/etc/ufw /etc/default/ufw) ;;
         5.1.24) files=(/etc/ssh/sshd_config /etc/ssh/sshd_config.d) ;;
@@ -114,7 +114,6 @@ remediate_one() {
     if [[ $APPLY != true ]]; then append_result "$id" SKIPPED 'Dry run: --apply is required to change the host'; return; fi
     case $id in
         3.3.1.*) approval=$APPROVE_FORWARDING ;;
-        1.1.2.2.4) approval=$APPROVE_SHM ;;
         4.1.4) approval=$APPROVE_FIREWALL ;;
         5.1.24) approval=$APPROVE_SSH ;;
         6.1.2.9) approval=$APPROVE_TLS ;;
@@ -140,7 +139,7 @@ run_usage() {
     echo 'Usage: commands/{audit,reaudit,remediate}.sh [--rule ID | --member memberN] [--reports-dir DIR]'
     echo 'Reaudit: --baseline RUN_DIR required; repeats measurements and creates a comparison.'
     echo 'Remediate: dry-run by default; --apply requires --baseline RUN_DIR and root.'
-    echo 'Separate approvals: --approve-firewall, --approve-ssh, --approve-tls, --approve-shm, --approve-forwarding.'
+    echo 'Separate approvals: --approve-firewall, --approve-ssh, --approve-tls, --approve-forwarding.'
 }
 
 cis_run() {
@@ -148,7 +147,7 @@ cis_run() {
     umask 077
     local rule='' member='' baseline='' reports=${CIS_REPORTS_DIR:-"$CIS_PROJECT_ROOT/reports"} selected id rc=0 baseline_ids
     local -a select_args=() ids=() ordered=()
-    APPLY=false; APPROVE_FIREWALL=false; APPROVE_SSH=false; APPROVE_TLS=false; APPROVE_SHM=false; APPROVE_FORWARDING=false
+    APPLY=false; APPROVE_FIREWALL=false; APPROVE_SSH=false; APPROVE_TLS=false; APPROVE_FORWARDING=false
     while (( $# )); do
         case $1 in
             --rule|--member|--baseline|--reports-dir)
@@ -159,7 +158,6 @@ cis_run() {
             --approve-firewall) APPROVE_FIREWALL=true; shift ;;
             --approve-ssh) APPROVE_SSH=true; shift ;;
             --approve-forwarding) APPROVE_FORWARDING=true; shift ;;
-            --approve-shm) APPROVE_SHM=true; shift ;;
             --approve-tls) APPROVE_TLS=true; shift ;;
             --help|-h) run_usage; return 0 ;;
             *) cis_error "unknown argument: $1"; return 2 ;;

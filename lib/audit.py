@@ -13,7 +13,7 @@ import tempfile
 from expected import MeasurementError, check_execution, evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
-GUARDS = {'1.1.1.1', '1.1.2.2.4', '1.5.7', '3.3.1.1', '3.3.1.2', '3.3.1.3',
+GUARDS = {'1.1.1.1', '1.1.1.2', '1.1.1.3', '1.5.2', '3.3.1.1', '3.3.1.2', '3.3.1.3',
           '4.1.4', '5.1.24', '5.4.3.2', '6.1.2.1', '6.1.2.8', '6.1.2.9'}
 
 
@@ -75,8 +75,9 @@ def measure(rule, directory, trace):
         if (rule, name) == ('1.2.2.1', '01-cmd.sh'):
             trace['steps'].append(dict(file=name, skipped=step['skip']))
             continue
-        if rule == '1.1.1.1' and step.get('when') == 'module-present' and not results[0].strip():
-            trace['steps'].append(dict(file=name, skipped='cramfs not found'))
+        if step.get('when') == 'module-present' and not results[0].strip():
+            mod = contract.get('module', 'cramfs')
+            trace['steps'].append(dict(file=name, skipped=f'{mod} not found'))
             continue
         result = execute([folder/name], timeout=180 if rule == '7.1.13' else 45)
         record(directory, trace['steps'], name, result)
@@ -91,8 +92,6 @@ def measure(rule, directory, trace):
         record(directory, trace['steps'], 'lab-check', result, raw=False)
         guard = result[0]
         trace['lab_check_rc'] = guard
-        if guard == 4 and rule == '1.1.2.2.4':
-            return 4
         if guard not in (0, 1):
             raise MeasurementError('lab-check failed to measure, see lab-check.out')
         if guard == 0 and not passed and rule in {'5.1.24', '6.1.2.9', '5.4.3.2'}:

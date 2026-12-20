@@ -1,9 +1,9 @@
 id,member,type,title,expected,provenance
 1.1.1.1,member1,Automated,Ensure cramfs kernel module is not available,Absent or unloaded + blacklist + install /bin/true or /bin/false,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.1.1.json"
-1.1.2.2.4,member1,Automated,Ensure noexec option set on /dev/shm partition,No output when /dev/shm is mounted with noexec,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.2.2.4.json"
-1.2.1.2,member1,Automated,Ensure weak dependencies are configured,"APT::Install-Recommends ""0""; APT::Install-Suggests ""0"";","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.2.1.2.json"
+1.1.1.2,member1,Automated,Ensure freevxfs kernel module is not available,Absent or unloaded + blacklist + install /bin/true or /bin/false,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.1.2.json"
+1.1.1.3,member1,Automated,Ensure hfs kernel module is not available,Absent or unloaded + blacklist + install /bin/true or /bin/false,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.1.3.json"
 1.2.1.4,member1,Automated,Ensure access to /etc/apt/trusted.gpg.d directory is configured,"Mode=755 or more restrictive, UID=0, GID=0","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.2.1.4.json"
-1.5.7,member1,Automated,Ensure Automatic Error Reporting is configured,Both checks return no output,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.5.7.json"
+1.5.2,member1,Automated,Ensure fs.protected_symlinks is configured,fs.protected_symlinks = 1 (runtime + persistent),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.5.2.json"
 1.2.2.1,member1,Manual,"Updates, patches and security software reviewed",Review simulated upgrades and reboot marker (apt update skipped),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.2.2.1.json"
 6.2.3.30,member1,Manual,Running and on-disk audit configuration reviewed,Review augenrules --check and runtime rules,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.2.3.30.json"
 3.3.1.1,member2,Automated,Ensure net.ipv4.ip_forward is configured,net.ipv4.ip_forward = 0 (runtime + persistent),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/3.3.1.1.json"

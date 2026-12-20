@@ -31,7 +31,6 @@ Nếu chỉ có FIXED và SKIPPED do đã đạt, mã thoát là 0. Nếu còn b
 
 ## Thay đổi có tác động đến lab
 
-- `--approve-shm` cho phép sửa fstab và remount /dev/shm. Kiểm tra ứng dụng dùng bộ nhớ chia sẻ trước.
 - `--approve-forwarding` cho phép ba mục IPv4 dùng sysctl --system, có thể nạp lại thông số khác và ảnh hưởng Docker. Dùng một lượt riêng cho nhóm này. Trước khi sửa, lưu cấu hình và trạng thái forwarding rồi đặt hẹn giờ khôi phục 5 phút. Khi chạy từ xa, nếu không kèm phê duyệt SSH/UFW, công cụ mở phiên SSH mới để xác minh lại dịch vụ và kết quả trước khi hủy hẹn giờ. Nếu không xác nhận được, kiểm tra timer và chạy lại audit sau khôi phục. Hẹn giờ bảo vệ các tệp đã lưu và giá trị forwarding, không hoàn tác tất cả các sysctl khác. Không tự khởi động lại Docker. Kiểm tra lại khi Docker hoặc máy khởi động lại.
 - `--approve-ssh`, `--approve-firewall`, `--approve-tls` tiếp tục yêu cầu đồng ý riêng. SSH và UFW cần xác nhận thủ công từ phiên SSH mới.
-- TMOUT áp dụng cho Bash đăng nhập mới, giới hạn chờ lệnh 900 giây. Wrapper bảo vệ shell dash khỏi lệnh typeset. Apport chọn nhánh dừng và mask, không dùng apt purge.
+- TMOUT áp dụng cho Bash đăng nhập mới, giới hạn chờ lệnh 900 giây. Wrapper bảo vệ shell dash khỏi lệnh typeset.

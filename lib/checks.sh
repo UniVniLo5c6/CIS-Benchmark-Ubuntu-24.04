@@ -33,34 +33,6 @@ check_module() {
         grep -Eq "^install[[:space:]]+$1[[:space:]]+(/usr)?/bin/(false|true)[[:space:]]*$"
 }
 
-check_shm() {
-    cis_require findmnt || return 2
-    local data rc
-    data=$(findmnt -rn -M /dev/shm -o OPTIONS 2>&1); rc=$?
-    case $rc in
-        0) [[ -n $data ]] || return 2; echo "Mount=/dev/shm Options=$data"; [[ ,$data, == *,noexec,* ]] ;;
-        1) echo 'No separate /dev/shm mount: applicability needs review, not counted as PASS'; return 4 ;;
-        *) cis_error "$data"; return 2 ;;
-    esac
-}
-
-check_apport() {
-    local rc data service
-    check_package apport; rc=$?
-    (( rc < 2 )) || return 2
-    if (( rc == 0 )); then
-        [[ -r $(cis_path /etc/default/apport) ]] || return 2
-        data=$(awk -F= '/^[[:space:]]*enabled[[:space:]]*=/ {gsub(/[[:space:]]/,"",$2); print $2}' "$(cis_path /etc/default/apport)")
-        echo "Apport enabled=$data"
-        [[ $data == 0 ]] || return 1
-    fi
-    cis_require systemctl || return 2
-    service=$(systemctl show apport.service --property=ActiveState --value 2>&1) || { cis_error "$service"; return 2; }
-    [[ -n $service ]] || return 2
-    echo "Apport state=$service"
-    [[ $service != active && $service != activating ]]
-}
-
 check_sysctl() {
     cis_require sysctl python3 || return 2
     local runtime catbin cfg status ufwfile
@@ -114,8 +86,9 @@ check_tls() { python3 "$CIS_PROJECT_ROOT/lib/policy.py" tls "${CIS_TEST_ROOT:-}"
 # Secondary checks only. Their output never replaces the CIS stdout.
 case ${1:-} in
     1.1.1.1) check_module cramfs ;;
-    1.1.2.2.4) check_shm ;;
-    1.5.7) check_apport ;;
+    1.1.1.2) check_module freevxfs ;;
+    1.1.1.3) check_module hfs ;;
+    1.5.2) check_sysctl fs.protected_symlinks "$CIS_EXPECT_PROTECTED_SYMLINKS" ;;
     3.3.1.1) check_sysctl net.ipv4.ip_forward "$CIS_EXPECT_FORWARDING" ;;
     3.3.1.2) check_sysctl net.ipv4.conf.all.forwarding "$CIS_EXPECT_FORWARDING" ;;
     3.3.1.3) check_sysctl net.ipv4.conf.default.forwarding "$CIS_EXPECT_FORWARDING" ;;

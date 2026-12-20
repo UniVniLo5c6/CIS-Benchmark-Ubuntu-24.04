@@ -1,0 +1,30 @@
+{
+  "id": "1.5.2",
+  "type": "Automated",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 175,
+  "criterion": "fs.protected_symlinks = 1 (runtime + persistent)",
+  "matcher": "sysctl",
+  "requires": [
+    "sysctl",
+    "readlink",
+    "awk",
+    "grep",
+    "tac",
+    "tail",
+    "cut",
+    "xargs"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "940741a4cc725331dbedaeff865e067066c8a8b77dc73d3dc4576b2715c27f85"
+    },
+    {
+      "file": "02-bash.sh",
+      "sha256": "910cd0cc9fc1842197fdfd377a6488c1af52f50fd1aea0781c78c0e7bb8bf0ca"
+    }
+  ],
+  "key": "fs.protected_symlinks",
+  "value": "1"
+}

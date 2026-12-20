@@ -1,9 +1,9 @@
 id,reference_value,source,verification
 1.1.1.1,N/A,legacy/ansible/roles/member1/tasks/rules/1.1.1.1_audit.yml; *_check.yml,Declared in original source; not measured on this host or verified against AMI
-1.1.2.2.4,N/A,legacy/ansible/roles/member1/tasks/rules/1.1.2.2.4_audit.yml; *_check.yml,Declared in original source; not measured on this host or verified against AMI
-1.2.1.2,"Recommends=1, Suggests=0",legacy/ansible/roles/member1/tasks/rules/1.2.1.2_audit.yml; *_check.yml,Declared in original source; not measured on this host or verified against AMI
+1.1.1.2,N/A,Aligned with siinn1706/NT542 (CIS Ubuntu 24.04 v2.0.0),Not measured on this host or verified against AMI
+1.1.1.3,N/A,Aligned with siinn1706/NT542 (CIS Ubuntu 24.04 v2.0.0),Not measured on this host or verified against AMI
 1.2.1.4,"Mode=755, UID=0, GID=0",legacy/ansible/roles/member1/tasks/rules/1.2.1.4_audit.yml; *_check.yml,Declared in original source; not measured on this host or verified against AMI
-1.5.7,Enabled=1,legacy/ansible/roles/member1/tasks/rules/1.5.7_audit.yml; *_check.yml,Declared in original source; not measured on this host or verified against AMI
+1.5.2,1,Aligned with siinn1706/NT542 (CIS Ubuntu 24.04 v2.0.0),Not measured on this host or verified against AMI
 1.2.2.1,N/A,legacy/ansible/roles/member1/vars/manual_results.yml.example; manual interpretation needs original Benchmark,Declared in original source; not measured on this host or verified against AMI
 6.2.3.30,N/A,legacy/ansible/roles/member1/vars/manual_results.yml.example; manual interpretation needs original Benchmark,Declared in original source; not measured on this host or verified against AMI
 3.3.1.1,1,legacy/ansible/roles/member2/tasks/rules/3.3.1.1_audit.yml; *_check.yml,Declared in original source; not measured on this host or verified against AMI

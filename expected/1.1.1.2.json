@@ -1,0 +1,31 @@
+{
+  "id": "1.1.1.2",
+  "type": "Automated",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 27,
+  "criterion": "Absent or unloaded + blacklist + install /bin/true or /bin/false",
+  "matcher": "module",
+  "module": "freevxfs",
+  "requires": [
+    "readlink",
+    "ls",
+    "lsmod",
+    "modprobe"
+  ],
+  "steps": [
+    {
+      "file": "01-bash.sh",
+      "sha256": "104d14e277d8269866a56463e0608c48794b60124b158e445abe127cd54cb484"
+    },
+    {
+      "file": "02-cmd.sh",
+      "sha256": "816ebfff852bcd3edc2bd19245c17510cc77d858fb37db77231dc2229c1c25e5",
+      "when": "module-present"
+    },
+    {
+      "file": "03-cmd.sh",
+      "sha256": "ff2539aa4f824ca71b1e03521b93617b44c36b03e4d5cd63d84cf74693db2ab2",
+      "when": "module-present"
+    }
+  ]
+}

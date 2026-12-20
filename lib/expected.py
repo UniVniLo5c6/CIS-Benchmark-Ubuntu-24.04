@@ -12,9 +12,9 @@ def check_execution(rule, name, rc, pipeline, err, out):
     # when grep is expected to emit nothing (Apport, /dev/shm).
     allowed = {0}
     index = int(name[:2])
-    if rule in {'1.2.1.2', '1.1.2.2.4', '1.5.7', '5.4.3.1', '6.1.2.1',
+    if rule in {'1.1.1.1', '1.1.1.2', '1.1.1.3', '1.5.2', '5.4.3.1', '6.1.2.1',
                 '6.1.2.8', '6.1.2.9', '6.1.1.1.5', '6.2.3.30', '1.1.1.11',
-                '3.3.1.1', '3.3.1.2', '3.3.1.3', '1.1.1.1', '5.1.24'}:
+                '3.3.1.1', '3.3.1.2', '3.3.1.3', '5.1.24'}:
         allowed.add(1)
     if rule in {'6.1.2.2', '6.1.1.1.1'}:
         allowed.update({1, 3, 4})
@@ -30,10 +30,6 @@ def check_execution(rule, name, rc, pipeline, err, out):
             (rc != 0 and out.strip() in {'enabled', 'active'})):
         raise MeasurementError('inconsistent systemctl output')
     producers = {0}
-    if rule == '1.5.7' and index == 2:
-        producers.update({3, 4})  # systemctl inactive / unit not found
-    if rule == '1.1.2.2.4':
-        producers.add(1)  # check_shm separately distinguishes no mount
     if not pipeline or any(n not in producers for n in pipeline[:-1]) or rc not in allowed:
         raise MeasurementError(f'{name}: rc={rc}, pipeline={pipeline}')
     if rule == '1.2.2.1':
@@ -63,14 +59,15 @@ def evaluate(contract, outputs):
     if kind == 'apt':
         pairs = re.findall(r'^APT::Install-(Recommends|Suggests)\s+"([^"]*)";$', first, re.M)
         return len(pairs) == 2 and dict(pairs) == contract['values']
-    if kind == 'cramfs':
+    if kind in ('cramfs', 'module'):
+        mod = contract.get('module', 'cramfs')
         if not first:
             return True
-        if len(data) != 3 or not first.startswith('cramfs exists in '):
+        if len(data) != 3 or not first.startswith(f'{mod} exists in '):
             raise MeasurementError('unexpected module output')
         config = data[2].splitlines()
-        return (not data[1] and 'blacklist cramfs' in config
-                and any(re.fullmatch(r'install cramfs /bin/(true|false)', x) for x in config))
+        return (not data[1] and f'blacklist {mod}' in config
+                and any(re.fullmatch(rf'install {re.escape(mod)} /bin/(true|false)', x) for x in config))
     if kind == 'access':
         m = re.fullmatch(r'Access: \(([0-7]{1,5})/([d-])[^)]+\)\s+Uid: \( *(\d+)/ *[^)]*\) Gid: [({] *(\d+)/ *[^)]*\)', first)
         if not m:

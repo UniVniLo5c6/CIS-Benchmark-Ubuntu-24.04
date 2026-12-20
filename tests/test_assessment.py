@@ -24,22 +24,22 @@ remote=importlib.util.module_from_spec(remote_spec);remote_spec.loader.exec_modu
 
 class AssessmentTests(unittest.TestCase):
     def test_brief_console_shows_actual_and_expected(self):
-        rows=[{'id':'1.5.7','status':'PASS','actual':'Apport enabled=0',
-               'expected':'Apport disabled'},
-              {'id':'1.2.1.2','status':'FAIL','actual':'Recommends=1 Suggests=0',
-               'expected':'Recommends=0 Suggests=0'}]
+        rows=[{'id':'1.5.2','status':'PASS','actual':'fs.protected_symlinks = 1',
+               'expected':'fs.protected_symlinks = 1 (runtime + persistent)'},
+              {'id':'1.1.1.2','status':'FAIL','actual':'freevxfs loaded',
+               'expected':'Absent or unloaded + blacklist + install /bin/true or /bin/false'}]
         buf=io.StringIO()
         with redirect_stdout(buf):remote.brief_report(rows,'audit','cis-victim-v3','run123',color=True)
         shown=buf.getvalue()
         self.assertIn('AUDIT cis-victim-v3 | Run: run123',shown)
         self.assertIn('\x1b[32m[PASS]',shown)
         self.assertIn('\x1b[31m[FAIL]',shown)
-        self.assertIn('Ensure weak dependencies are configured',shown)
-        self.assertIn('\x1b[34mOutput:\x1b[0m Recommends=1 Suggests=0',shown)
-        self.assertIn('\x1b[34mExpected:\x1b[0m Recommends=0 Suggests=0',shown)
+        self.assertIn('Ensure freevxfs kernel module is not available',shown)
+        self.assertIn('\x1b[34mOutput:\x1b[0m freevxfs loaded',shown)
+        self.assertIn('\x1b[34mExpected:\x1b[0m Absent or unloaded + blacklist + install /bin/true or /bin/false',shown)
 
     def test_brief_console_splits_long_values(self):
-        rows=[{'id':'1.2.1.2','status':'FAIL','actual':'A' * 100,
+        rows=[{'id':'1.1.1.2','status':'FAIL','actual':'A' * 100,
                'expected':'B' * 100}]
         buf=io.StringIO()
         with redirect_stdout(buf):remote.brief_report(rows,'audit','cis-victim-v3','run123',width=60)
@@ -97,7 +97,8 @@ else exec /usr/bin/stat "$@"; fi
     def test_source_scope_and_entrypoints(self):
         cat=report.catalog();self.assertEqual(len(cat),28)
         self.assertEqual(sum(r['type']=='Manual' for r in cat.values()),8)
-        self.assertIn('1.1.2.2.4',cat);self.assertNotIn('1.1.1.2',cat)
+        for rid in ('1.1.1.2','1.1.1.3','1.5.2'): self.assertIn(rid,cat)
+        for rid in ('1.1.2.2.4','1.2.1.2','1.5.7'): self.assertNotIn(rid,cat)
         for rid,row in cat.items():
             self.assertTrue((ROOT/'audit'/f'{rid}.sh').is_file())
             if row['type']=='Automated':self.assertTrue((ROOT/'remediation'/f'{rid}.sh').is_file())
@@ -114,29 +115,29 @@ else exec /usr/bin/stat "$@"; fi
                 self.assertEqual(hashlib.sha256(script.read_bytes()).hexdigest(),step['sha256'])
                 subprocess.run(['bash','-n',script],check=True)
                 count+=1
-        self.assertEqual(count,41)
+        self.assertEqual(count,45)
 
-    def test_apt_raw_output_and_pipeline_failure(self):
-        for body,rc in [('printf \'APT::Install-Recommends "0";\\nAPT::Install-Suggests "0";\\n\'',0),
-                        ('echo unrelated',1),('exit 1',2),('echo broken >&2; exit 2',2)]:
-            with self.subTest(body=body):
-                self.mock('apt-config',body+'\n')
-                c=self.audit('1.2.1.2')
-                self.assertEqual(c.returncode,rc,c.stderr+c.stdout)
-                step=self.latest()/'steps/1.2.1.2/current'
-                self.assertEqual((step/'01-cmd.sh.out').read_bytes(),(self.latest()/'evidence/1.2.1.2.txt').read_bytes())
-                if rc==0:self.assertIn('APT::Install-',self.rows()[0]['actual'])
+    def test_protected_symlinks_pass_fail_and_error(self):
+        self.env['MOCK_SYSCTL_VALUE']='1';self.mock('sysctl','if [[ $1 == -n ]]; then echo "$MOCK_SYSCTL_VALUE"; else echo "$1 = $MOCK_SYSCTL_VALUE"; fi\n')
+        self.file('/etc/sysctl.conf','fs.protected_symlinks = 1\n')
+        self.file('/lib/systemd/systemd-sysctl','#!/bin/bash\nexit 0\n',0o755)
+        cat=self.mock('sysctl-cat','cat "$CIS_TEST_ROOT/sysctl-data"\n');self.env['CIS_SYSCTL_CAT_BIN']=str(cat)
+        p=self.file('/sysctl-data','# /etc/sysctl.d/60-fs_sysctl.conf\nfs.protected_symlinks = 1\n')
+        self.mock('ufw','echo "Status: inactive"\n')
+        self.assertEqual(self.audit('1.5.2').returncode,0)
+        p.write_text('# /etc/sysctl.d/60-fs_sysctl.conf\nfs.protected_symlinks = 0\n')
+        self.assertEqual(self.audit('1.5.2').returncode,1)
+        cat.write_text('#!/usr/bin/env bash\nexit 2\n');self.assertEqual(self.audit('1.5.2').returncode,2)
 
-    def test_apport_success_means_two_empty_results(self):
-        self.mock('dpkg-query','echo "install ok installed"\n')
-        self.mock('systemctl','if [[ $1 == show ]]; then echo inactive; else echo inactive; exit 3; fi\n')
-        p=self.file('/etc/default/apport','enabled=0\n')
-        self.assertEqual(self.audit('1.5.7').returncode,0)
-        self.assertEqual(self.rows()[0]['actual'],'')
-        p.write_text('enabled=1\n')
-        self.assertEqual(self.audit('1.5.7').returncode,1)
-        self.mock('systemctl','exit 1\n')
-        self.assertEqual(self.audit('1.5.7').returncode,2)
+    def test_freevxfs_and_hfs_module_checks(self):
+        self.mock('uname','echo fixture-kernel\n');self.mock('lsmod','echo "Module Size Used by"\n')
+        self.mock('modprobe','printf "blacklist freevxfs\\ninstall freevxfs /bin/false\\nblacklist hfs\\ninstall hfs /bin/false\\n"\n')
+        tree=self.fixture/'lib/modules/fixture-kernel';tree.mkdir(parents=True)
+        for rid,mod in [('1.1.1.2','freevxfs'),('1.1.1.3','hfs')]:
+            with self.subTest(rid=rid,mod=mod):
+                self.assertEqual(self.audit(rid).returncode,0)
+                self.file(f'/lib/modules/fixture-kernel/kernel/fs/{mod}/{mod}.ko','')
+                self.assertEqual(self.audit(rid).returncode,0)
 
     def test_tampered_source_blocks_fix(self):
         self.file('/etc/group')
@@ -417,9 +418,8 @@ remediate_one 7.1.3
         self.assertEqual(len(new),1)
         self.assertEqual(c.returncode,3);self.assertEqual(self.rows(new.pop())[0]['status'],'PENDING')
 
-    def test_generated_apt_and_tmout_configs(self):
+    def test_generated_tmout_config(self):
         for rid,target,want in [
-            ('1.2.1.2','/etc/apt/apt.conf.d/60-no-weak-dependencies','APT::Install-Recommends "0";\nAPT::Install-Suggests "0";'),
             ('5.4.3.2','/etc/profile.d/50-tmout.sh','# Set TMOUT to 900 seconds\ntypeset -xr TMOUT=900'),
         ]:
             script=(ROOT/'cis-original/remediation'/rid/'01-cmd.sh').read_text()
@@ -432,23 +432,22 @@ remediate_one 7.1.3
         import fix
         plans={rid:fix.plan(rid) for rid,r in report.catalog().items() if r['type']=='Automated'}
         self.assertEqual(len(plans),20)
-        self.assertEqual(sum(len(c['steps']) for c,_ in plans.values()),38)
+        self.assertEqual(sum(len(c['steps']) for c,_ in plans.values()),45)
         self.assertEqual({r for r,(c,_) in plans.items() if not c['steps']},{'5.1.24','5.4.3.1','6.1.2.9'})
         for spec,folder in plans.values():
             for step in spec['steps']:
                 subprocess.run(['bash','-n',folder/step['file']],check=True)
 
-    def test_purge_excluded_and_changed_step_rejected(self):
+    def test_changed_step_rejected(self):
         import fix
         from unittest.mock import patch
-        rid='1.5.7'
+        rid='1.5.2'
         with patch.object(fix,'ROOT',self.root):
             plan,folder=fix.plan(rid)
             (self.base/'result.json').write_text(json.dumps(dict(plan=plan,steps=[])))
             with patch.object(fix.subprocess,'run') as command:
-                with self.assertRaises(ValueError):fix.step(rid,self.base,'03-cmd.sh')
-                (folder/'01-cmd.sh').write_text('exit 0\n')
-                with self.assertRaises(ValueError):fix.step(rid,self.base,'01-cmd.sh')
+                (folder/'01-bash.sh').write_text('exit 0\n')
+                with self.assertRaises(ValueError):fix.step(rid,self.base,'01-bash.sh')
                 command.assert_not_called()
 
     def test_precheck_pass_skips_without_fix(self):
@@ -473,12 +472,12 @@ remediate_one 7.1.3'''
 
     def test_risky_change_requires_approval(self):
         script=f'''. {shlex.quote(str(ROOT/'lib/run.sh'))}
-APPLY=true; APPROVE_FORWARDING=false; APPROVE_SHM=false
+APPLY=true; APPROVE_FORWARDING=false; APPROVE_FIREWALL=false
 capture_audit() {{ AUDIT_RC=1; }}
 execute_fix() {{ echo UNEXPECTED; }}
 append_result() {{ echo "$2"; }}
 remediate_one 3.3.1.1
-remediate_one 1.1.2.2.4'''
+remediate_one 4.1.4'''
         c=subprocess.run(['bash','-c',script],env=self.env,capture_output=True,text=True)
         self.assertEqual(c.stdout.split(),['SKIPPED','SKIPPED'])
 
@@ -493,10 +492,6 @@ remediate_one 1.1.2.2.4'''
         p.write_text('# /etc/sysctl.d/10.conf\nnet.ipv4.ip_forward = 1\n# /etc/sysctl.d/60.conf\nnet.ipv4.ip_forward = 0\n')
         self.assertEqual(self.audit('3.3.1.1').returncode,1)
         cat.write_text('#!/usr/bin/env bash\nexit 2\n');self.assertEqual(self.audit('3.3.1.1').returncode,2)
-
-    def test_incomplete_apt_output_fails(self):
-        self.mock('apt-config','echo \'APT::Install-Recommends "0";\'\n')
-        self.assertEqual(self.audit('1.2.1.2').returncode,1)
 
     def test_module_read_error_absence_disabled_and_builtin(self):
         self.mock('uname','echo fixture-kernel\n');self.mock('lsmod','echo "Module Size Used by"\n')

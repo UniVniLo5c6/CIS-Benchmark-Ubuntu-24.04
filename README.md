@@ -15,13 +15,13 @@ và kết quả kiểm chứng ở [AWS_V3.md](deployment/AWS_V3.md).
 
 Môi trường Bash để audit/re-audit 28 mục đã chọn của repo gốc, sửa 20 mục Automated có kiểm soát, và thu minh chứng cho 8 mục Manual. Kết quả được in ra console và lưu CSV. Không cần Ansible để chạy đường đánh giá mới; Python 3 standard library hỗ trợ CSV, metadata và một số parser, không cần pip.
 
-Phạm vi lấy từ upstream `0dfd3fe`. Giữ các mục Member 1 **1.1.1.1, 1.1.2.2.4, 1.2.1.2, 1.2.1.4, 1.5.7**; không thay bằng danh sách khác của repo NT542. Đây là refactor và tăng kiểm tra hợp đồng dữ liệu, chưa phải chứng nhận cả 28 mục khớp toàn bộ CIS Benchmark.
+Phạm vi 28 mục CIS Ubuntu 24.04 đã được đồng bộ với `siinn1706/NT542` (Member 1: **1.1.1.1, 1.1.1.2, 1.1.1.3, 1.2.1.4, 1.5.2**). Đây là refactor và tăng kiểm tra hợp đồng dữ liệu, chưa phải chứng nhận cả 28 mục khớp toàn bộ CIS Benchmark.
 
 ## Cấu trúc
 
 ```text
 defaults/       Giá trị mong đợi, cấu hình lab mẫu, reference và nguồn
-cis-original/audit/  41 file Bash được trích theo ID
+cis-original/audit/  45 file Bash được trích theo ID
 expected/       Điều kiện, thứ tự bước và mã kiểm tra từng file
 audit/          20 script kiểm tra + 8 script thu minh chứng Manual
 remediation/    20 script sửa Automated, có guard khi chạy trực tiếp
@@ -37,18 +37,18 @@ Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, g
 
 ## Một control đi qua ba bước
 
-Với `1.5.7`, Victim chạy hai lệnh trong `cis-original/audit/1.5.7/`.
+Với `1.5.2`, Victim chạy hai lệnh trong `cis-original/audit/1.5.2/`.
 `lib/audit.py` ghi stdout, stderr và mã thoát theo bước.
-`lib/expected.py` đối chiếu theo `expected/1.5.7.json`. Cả hai lệnh phải
-trả stdout rỗng và kiểm tra bổ sung về dịch vụ phải đạt. Các mục Manual
+`lib/expected.py` đối chiếu theo `expected/1.5.2.json` (`fs.protected_symlinks = 1`
+ở cả runtime lẫn cấu hình bền vững) và kiểm tra bổ sung từ `lib/checks.sh` phải đạt. Các mục Manual
 thu thành công sẽ ở trạng thái PENDING. Mục 1.2.2.1 bỏ qua apt update để
 tránh thay đổi bộ nhớ đệm APT. Sau khi đổi bản mã hãy audit lấy baseline mới.
 
-`remediation/1.5.7.sh` chỉ được gọi khi pre-check FAIL và có `--apply`.
+`remediation/1.5.2.sh` chỉ được gọi khi pre-check FAIL và có `--apply`.
 Dry run và pre-check đã đạt đều là SKIPPED, phân biệt bằng reason. Sau sửa,
 runner gọi lại chính script audit: đạt thì FIXED, còn FAIL thì FAILED.
 `reaudit` tạo lượt đo độc lập và `comparison.csv`; PASS của lượt này là kết
-quả đánh giá sau sửa. Xem cả điều kiện, stdout và stderr bằng `cis-show 1.5.7`.
+quả đánh giá sau sửa. Xem cả điều kiện, stdout và stderr bằng `cis-show 1.5.2`.
 
 ## Triển khai lên AWS (topo v3)
 
@@ -143,7 +143,7 @@ Re-audit kế thừa đúng danh sách ID của baseline, đo lại rồi tạo 
 
 ## Remediation
 
-Xem [các lệnh CIS](cis-original/remediation/README.md) và [hướng dẫn wrapper](remediation/README.md). Mục /dev/shm yêu cầu `--approve-shm`. Các mục IPv4 yêu cầu `--approve-forwarding` và có hẹn giờ khôi phục. Phải kiểm tra tác động lên Docker.
+Xem [các lệnh CIS](cis-original/remediation/README.md) và [hướng dẫn wrapper](remediation/README.md). Các mục IPv4 yêu cầu `--approve-forwarding` và có hẹn giờ khôi phục. Phải kiểm tra tác động lên Docker.
 
 ```bash
 # Mặc định dry-run: có check trước, không sửa; SKIPPED và exit 3 là bình thường.

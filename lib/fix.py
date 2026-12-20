@@ -33,7 +33,7 @@ def step(rule, directory, name, reason=None):
     if trace['plan'] != spec or any(s['file'] == name for s in trace['steps']):
         raise ValueError('changed plan or duplicate step')
     item = next((s for s in spec['steps'] if s['file'] == name), None)
-    if not item or item.get('disabled') or (rule, name) == ('1.5.7', '03-cmd.sh'):
+    if not item or item.get('disabled'):
         raise ValueError('step is not enabled')
     if reason:
         trace['steps'].append(dict(file=name, skipped=reason))
