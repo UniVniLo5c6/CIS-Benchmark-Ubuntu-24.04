@@ -11,10 +11,9 @@
 | `remote.py` | SSH inventory, cấu hình lab, commit | triển khai lên Victim; sao report về Controller/local | trạng thái, ID, tên tiêu chí, tổng kết; `--verbose` hiện log đầy đủ |
 | `show.py` | bản sao run đã thu | không ghi | bảng kết quả hoặc output một ID |
 
-Với mỗi ID Automated, `expected/<ID>.json` chứa criterion và các mẫu output
-phải xuất hiện khi audit script trả mã 0. `cis-show ID` in cả điều kiện đó,
-output gốc và stderr. `FIXED` chỉ là post-check sau sửa; `SKIPPED` là chưa sửa;
-reaudit `PASS` mới là phép đo riêng sau sửa.
+Mỗi ID có danh sách bước và cách đánh giá trong `expected/<ID>.json`.
+`cis-show ID` đọc điều kiện đã ghi lúc chạy, mã thoát từng bước, stdout và stderr.
+`FIXED` xác nhận bước kiểm tra ngay sau sửa. Reaudit đo độc lập.
 Console in `Running ...` ngay khi bắt đầu và hiển thị mỗi tiêu chí thành hai
 hoặc ba dòng tùy chiều rộng terminal. `Output` thực tế và `Expected` dài
 được rút gọn trên màn hình, còn bản đầy đủ nằm trong report. Trạng thái và hai

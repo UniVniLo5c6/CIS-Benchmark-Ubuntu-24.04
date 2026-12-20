@@ -1,11 +1,13 @@
 # CIS Ubuntu 24.04 — Bash assessment
 
-**Tìm nhanh:** [commands/](commands/README.md) là lệnh chạy/hiển thị;
+[Bash Audit theo ID](cis-original/README.md) nằm ở `cis-original/audit/<ID>/`.
+
+**Tìm nhanh** [commands/](commands/README.md) là lệnh chạy/hiển thị;
 [audit/](audit/README.md) là phép đo theo ID;
 [remediation/](remediation/README.md) là sửa theo ID;
 [reports/](reports/README.md) là định dạng output;
 [reference/](reference/README.md) là trang và trạng thái đối chiếu PDF CIS v2.0.0.
-[expected/](expected/README.md) là điều kiện output của 20 mục Automated;
+[expected/](expected/README.md) lưu các bước và cách chấm cho 28 ID,
 đây là bản diễn giải của repo, chưa xác nhận nguyên văn CIS.
 Topo `-v3` đang chạy ở [network-v3.mmd](docs/network-v3.mmd); cách hiểu và
 làm lại cho đồ án ở [LAM_LAI_V3.md](deployment/LAM_LAI_V3.md). Thông số AWS
@@ -19,7 +21,8 @@ Phạm vi lấy từ upstream `0dfd3fe`. Giữ các mục Member 1 **1.1.1.1, 1.
 
 ```text
 defaults/       Giá trị mong đợi, cấu hình lab mẫu, reference và nguồn
-expected/       Hợp đồng output theo ID cho các mục Automated
+cis-original/audit/  41 file Bash được trích theo ID
+expected/       Điều kiện, thứ tự bước và mã kiểm tra từng file
 audit/          20 script kiểm tra + 8 script thu minh chứng Manual
 remediation/    20 script sửa Automated, có guard khi chạy trực tiếp
 commands/       audit, reaudit, remediate, review, summary, confirm
@@ -34,11 +37,12 @@ Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, g
 
 ## Một control đi qua ba bước
 
-Với `1.5.7`, `audit/1.5.7.sh` đọc trạng thái Apport và ghi stdout nguyên dạng
-vào `evidence/1.5.7.txt`. `expected/1.5.7.json` mô tả điều kiện và mẫu output
-được chấp nhận trong **repo adaptation**. Runner kết hợp mã thoát của script
-và mẫu output: 0 + khớp là PASS, 1 hoặc output lệch là FAIL, lỗi thực thi là
-ERROR. Mục Manual chỉ thu minh chứng và để người đánh giá quyết định.
+Với `1.5.7`, Victim chạy hai lệnh trong `cis-original/audit/1.5.7/`.
+`lib/audit.py` ghi stdout, stderr và mã thoát theo bước.
+`lib/expected.py` đối chiếu theo `expected/1.5.7.json`. Cả hai lệnh phải
+trả stdout rỗng và kiểm tra bổ sung về dịch vụ phải đạt. Các mục Manual
+thu thành công sẽ ở trạng thái PENDING. Mục 1.2.2.1 bỏ qua apt update để
+tránh thay đổi bộ nhớ đệm APT. Sau khi đổi bản mã hãy audit lấy baseline mới.
 
 `remediation/1.5.7.sh` chỉ được gọi khi pre-check FAIL và có `--apply`.
 Dry run là SKIPPED; nếu pre-check đã đạt là ALREADY_COMPLIANT. Sau sửa,
@@ -92,6 +96,8 @@ reports/<UTC-pid-random>/
   results.csv         run_id,host_id,host,action,member,id,type,status,actual,expected,reason,evidence,evidence_sha256
   evidence/<ID>.txt   Dữ liệu thật, không chỉnh để làm đẹp kết quả
   stderr/<ID>.log    Chẩn đoán thực thi
+  steps/<ID>/current/  Từng file .out, .err và result.json lưu expected, rc và pipeline
+  steps/<ID>/before/   Bản đo trước khi xét remediation
   reviews.csv         Chỉ có sau khi người duyệt ghi quyết định Manual
   comparison.csv      Chỉ có ở lượt re-audit
 ```

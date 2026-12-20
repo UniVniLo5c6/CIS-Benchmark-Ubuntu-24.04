@@ -7,7 +7,7 @@ class MeasurementError(ValueError):
     pass
 
 
-def check_execution(rule, name, rc, pipeline, err):
+def check_execution(rule, name, rc, pipeline, err, out):
     # grep normally returns 1 for no match. Check producers separately, especially
     # when grep is expected to emit nothing (Apport, /dev/shm).
     allowed = {0}
@@ -18,6 +18,17 @@ def check_execution(rule, name, rc, pipeline, err):
         allowed.add(1)
     if rule in {'6.1.2.2', '6.1.1.1.1'}:
         allowed.update({1, 3, 4})
+    # A final optional [ -n ... ] && printf can return 1 after a valid report.
+    if rule == '5.4.3.2' and re.search(r'^\s*\*\* FAIL \*\*\s*$', out, re.M):
+        allowed.add(1)
+    if rule == '7.1.13':
+        if '- Audit Result:' not in out or not all(bit in out for bit in ('SUID', 'SGID')):
+            raise MeasurementError('incomplete SUID/SGID report')
+        if '- end of list -' in out and '- Review the preceding' in out:
+            allowed.add(1)
+    if rule in {'6.1.2.2', '6.1.1.1.1'} and (not out.strip() or
+            (rc != 0 and out.strip() in {'enabled', 'active'})):
+        raise MeasurementError('inconsistent systemctl output')
     producers = {0}
     if rule == '1.5.7' and index == 2:
         producers.update({3, 4})  # systemctl inactive / unit not found
@@ -81,10 +92,7 @@ def evaluate(contract, outputs):
             raise MeasurementError('invalid sysctl measurement')
         settings = []
         for line in data[1].splitlines():
-            match = re.fullmatch(r'- ' + key + r' = (\S+)\"? is set in: "([^"]+)"', line.strip())
-            if not match:
-                # CIS encloses both the assignment and file name in quotes.
-                match = re.fullmatch(r'- "' + key + r' = (\S+)" is set in: "([^"]+)"', line.strip())
+            match = re.fullmatch(r'- "' + key + r' = (\S+)" is set in: "([^"]+)"', line.strip())
             if not match:
                 raise MeasurementError('cannot parse sysctl file result')
             settings.append(match.groups())

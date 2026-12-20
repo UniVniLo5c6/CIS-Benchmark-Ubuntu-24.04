@@ -4,7 +4,7 @@ Mục tiêu đã chốt: Bash assessment, console + CSV, defaults riêng, audit/
 
 ## Đường đi mới
 
-`commands/audit.sh → lib/run.sh:cis_run → audit/<ID>.sh → lib/checks.sh hoặc collect.sh → lib/report.py:append/finish`.
+`commands/audit.sh → lib/run.sh:cis_run → audit/<ID>.sh → lib/audit.py → cis-original/audit/<ID>/ → lib/expected.py và kiểm tra lab → lib/report.py:append/finish`.
 
 `commands/remediate.sh → cis_run → remediate_one → pre-check → guard/phê duyệt/snapshot → remediation/<ID>.sh → post-check → CSV`.
 
@@ -35,6 +35,6 @@ Mục tiêu đã chốt: Bash assessment, console + CSV, defaults riêng, audit/
 
 ## Ranh giới kiểm chứng
 
-Không khẳng định tất cả rule đã được tái chứng nhận theo CIS v2.0.0; chưa chạy live EC2, package/service changes hoặc timer rollback thật. Các fixture kiểm tra hợp đồng, phân loại lỗi, CSV, Manual, tính nguyên vẹn và một số parser. Legacy giữ để đối chiếu chứ không phải đường chạy song song được bảo đảm tích hợp sau refactor.
+Không khẳng định tất cả rule đã được tái chứng nhận theo CIS v2.0.0; đợt kiểm tra Bash trên EC2 không bao gồm thay đổi gói, dịch vụ hoặc thử rollback thật. Các fixture kiểm tra hợp đồng, phân loại lỗi, CSV, Manual, tính nguyên vẹn và một số parser. Legacy giữ để đối chiếu chứ không phải đường chạy song song được bảo đảm tích hợp sau refactor.
 
 Ưu tiên thử trên lab riêng: audit 28 mục; review đủ tám Manual; thử một FAIL có snapshot; thử timeout rollback UFW/SSH; thử mất kết nối; xác minh Nginx/mTLS/log sau đổi; kiểm tra persist sau reboot. Luôn ghi actual, phạm vi và phần bị bỏ qua.

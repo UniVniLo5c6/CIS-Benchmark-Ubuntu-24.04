@@ -75,20 +75,22 @@ def measure(rule, directory, trace):
         if (rule, name) == ('1.2.2.1', '01-cmd.sh'):
             trace['steps'].append(dict(file=name, skipped=step['skip']))
             continue
-        if step.get('when') == 'module-present' and not results[0].strip():
+        if rule == '1.1.1.1' and step.get('when') == 'module-present' and not results[0].strip():
             trace['steps'].append(dict(file=name, skipped='cramfs not found'))
             continue
         result = execute([folder/name], timeout=180 if rule == '7.1.13' else 45)
         record(directory, trace['steps'], name, result)
         rc, pipeline, out, err = result
-        check_execution(rule, name, rc, pipeline, err.decode(errors='replace'))
-        results.append(out.decode(errors='replace'))
+        text = out.decode(errors='replace')
+        check_execution(rule, name, rc, pipeline, err.decode(errors='replace'), text)
+        results.append(text)
     passed = evaluate(contract, results)
     trace['cis_output_matches'] = passed
     if rule in GUARDS:
         result = execute([ROOT/'lib/checks.sh', rule])
         record(directory, trace['steps'], 'lab-check', result, raw=False)
         guard = result[0]
+        trace['lab_check_rc'] = guard
         if guard == 4 and rule == '1.1.2.2.4':
             return 4
         if guard not in (0, 1):

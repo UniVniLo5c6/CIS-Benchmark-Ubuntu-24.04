@@ -48,9 +48,16 @@ audit_one() {
     local id=$1 status reason=''
     capture_audit "$id"
     if [[ ${RULE_TYPE[$id]} == Manual ]]; then
-        if (( AUDIT_RC == 0 )); then status=PENDING; reason='Evidence collected; human reviewer must decide PASS/FAIL'
-            if [[ $status == PENDING && $id == 1.2.2.1 ]]; then reason='apt update skipped (writes cache). Review metadata freshness and simulated upgrades'; fi
-        else status=ERROR; reason="Collector failed (rc=$AUDIT_RC); see stderr/$id.log"; fi
+        if (( AUDIT_RC == 0 )); then
+            status=PENDING
+            reason='Evidence collected; human reviewer must decide PASS/FAIL'
+            if [[ $id == 1.2.2.1 ]]; then
+                reason='apt update skipped (writes cache). Review metadata freshness and simulated upgrades'
+            fi
+        else
+            status=ERROR
+            reason="Collector failed (rc=$AUDIT_RC); see stderr/$id.log"
+        fi
     else
         case $AUDIT_RC in
             0) status=PASS ;;

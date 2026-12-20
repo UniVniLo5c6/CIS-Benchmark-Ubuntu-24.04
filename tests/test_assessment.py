@@ -151,6 +151,37 @@ else exec /usr/bin/stat "$@"; fi
         self.assertIn('skipped',self.rows()[0]['reason'])
         self.assertEqual(self.rows()[0]['actual'],'simulated\n')
 
+    def test_tmout_missing_is_a_finding_even_with_trailing_false(self):
+        self.file('/etc/profile','')
+        self.assertEqual(self.audit('5.4.3.2').returncode,1)
+        self.assertIn('** FAIL **',self.rows()[0]['actual'])
+        self.assertEqual(self.rows()[0]['status'],'FAIL')
+
+    def test_suid_nonzero_requires_complete_manual_report(self):
+        self.mock('findmnt','echo "ext4 / rw"\n')
+        # -e must succeed. Use temporary regular files only.
+        one=self.file('/file1')
+        two=self.file('/file2')
+        self.mock('find',f"printf '{one}\\0{two}\\0'")
+        self.mock('stat','if [[ $2 == "%#a" ]]; then\n'
+                         '  if [[ $3 == */file1 ]]; then echo 04755; else echo 02755; fi\n'
+                         'else exec /usr/bin/stat "$@"; fi\n')
+        c=self.audit('7.1.13')
+        self.assertEqual(c.returncode,3,c.stdout+c.stderr)
+        self.assertEqual(self.rows()[0]['status'],'PENDING')
+        trace=json.loads((self.latest()/'steps/7.1.13/current/result.json').read_text())
+        self.assertEqual(trace['steps'][0]['rc'],1)
+
+    def test_step_tamper_blocks_reaudit_and_display(self):
+        self.file('/etc/group')
+        self.assertEqual(self.audit('7.1.3').returncode,0)
+        run=self.latest()
+        (run/'steps/7.1.3/current/01-cmd.sh.err').write_text('changed')
+        self.assertEqual(self.call('commands/reaudit.sh','--baseline',run).returncode,2)
+        show=subprocess.run(['python3',self.root/'commands/show.py',run],capture_output=True)
+        self.assertEqual(show.returncode,2)
+        self.assertIn(b'step evidence changed',show.stderr)
+
     def test_permission_states_and_bitmask(self):
         p=self.file('/etc/group','root:x:0:\n')
         for mode,status,rc in [(0o644,'PASS',0),(0o600,'PASS',0),(0o664,'FAIL',1),(0o641,'FAIL',1),(0o4755,'FAIL',1)]:

@@ -1,12 +1,8 @@
-# Audit theo CIS ID
+# Wrapper Audit theo ID
 
-Mỗi `<ID>.sh` đọc trạng thái host hoặc thu minh chứng. `commands/audit.sh` gọi
-chúng theo danh sách trong `defaults/controls.csv`; `commands/reaudit.sh` gọi
-lại **chính các file này**. Automated dùng rc 0 PASS, 1 FAIL, 2 ERROR, 4 cần
-xét applicability. Manual thu thành công vẫn PENDING cho người đánh giá.
+`commands/audit.sh` và `commands/reaudit.sh` dùng chung các wrapper `audit/<ID>.sh`. Mỗi wrapper gọi `lib/audit.sh` rồi `lib/audit.py` trên máy được đánh giá.
 
-Stdout đi vào `evidence/<ID>.txt`, stderr đi vào `stderr/<ID>.log` của run;
-`results.csv` ghi trạng thái, lý do và SHA-256 evidence. Xem toàn bộ output
-bằng `python3 commands/show.py RUN_DIR --rule <ID>` trên bản report đã thu.
-
-Nguồn và giới hạn mã: [reference/README.md](../reference/README.md).
+- [Bash trích từ PDF](../cis-original/README.md) nằm ở `cis-original/audit/<ID>/`.
+- [Điều kiện đối chiếu](../expected/README.md) nằm ở `expected/<ID>.json`.
+- Mã trả về của wrapper là 0 khi đạt hoặc thu xong Manual, 1 khi FAIL, 2 khi ERROR và 4 khi cần xem phạm vi áp dụng. Runner gán PENDING cho Manual thu thành công.
+- Xem kết quả với `cis-show 1.2.1.2`. Mở `steps/1.2.1.2/current/` trong thư mục Collected để xem từng luồng và mã thoát.
