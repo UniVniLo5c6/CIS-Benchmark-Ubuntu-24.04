@@ -1,11 +1,18 @@
 {
   "id": "6.1.2.9",
   "type": "Automated",
-  "criterion": "StreamDriver=gtls",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 766,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "gtls configured; delivery and peer authentication require separate service verification"
+  "criterion": "StreamDriver=\"gtls\" + valid included omfwd",
+  "matcher": "tls",
+  "requires": [
+    "grep",
+    "rsyslogd"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "04561cc4ceac735e73a861e84997175be82649037b14b4a1d739a9945d5d3e35"
+    }
   ]
 }

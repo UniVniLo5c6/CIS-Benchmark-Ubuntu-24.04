@@ -1,11 +1,30 @@
 {
   "id": "3.3.1.1",
   "type": "Automated",
-  "criterion": "Runtime=0, Persistent=0",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 409,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Runtime=0 Expected=0 Persistent="
-  ]
+  "criterion": "net.ipv4.ip_forward = 0 (runtime + persistent)",
+  "matcher": "sysctl",
+  "requires": [
+    "sysctl",
+    "readlink",
+    "awk",
+    "grep",
+    "tac",
+    "tail",
+    "cut",
+    "xargs"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "3b68fc4e3e10238822968133fbab9c8a3e67bf98b004b4b44b504abd57373b52"
+    },
+    {
+      "file": "02-bash.sh",
+      "sha256": "9cc6db19bb288f5a81c63f9070ad9817ccbafcafbb6d4ac1bf6a83faac1b476e"
+    }
+  ],
+  "key": "net.ipv4.ip_forward",
+  "value": "0"
 }

@@ -1,0 +1,17 @@
+{
+  "id": "6.2.3.30",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 877,
+  "criterion": "Review augenrules --check and runtime rules",
+  "matcher": "manual",
+  "requires": [
+    "augenrules"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "2e144ef79123aec699021705c170dfe527c1dcb09b2521af51e6b3b51c96b594"
+    }
+  ]
+}

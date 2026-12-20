@@ -1,29 +1,29 @@
 id,member,type,title,expected,provenance
-1.1.1.1,member1,Automated,Ensure cramfs kernel module is not available,Absent or unloaded and disabled,legacy/ansible/roles/member1/tasks/rules/1.1.1.1_audit.yml; *_check.yml
-1.1.2.2.4,member1,Automated,Ensure noexec option set on /dev/shm partition,noexec=present,legacy/ansible/roles/member1/tasks/rules/1.1.2.2.4_audit.yml; *_check.yml
-1.2.1.2,member1,Automated,Ensure weak dependencies are configured,"Recommends=0, Suggests=0",legacy/ansible/roles/member1/tasks/rules/1.2.1.2_audit.yml; *_check.yml
-1.2.1.4,member1,Automated,Ensure access to /etc/apt/trusted.gpg.d directory is configured,"Mode=755 or more restrictive, UID=0, GID=0",legacy/ansible/roles/member1/tasks/rules/1.2.1.4_audit.yml; *_check.yml
-1.5.7,member1,Automated,Ensure Automatic Error Reporting is configured,"Apport disabled or absent, Service=not-active",legacy/ansible/roles/member1/tasks/rules/1.5.7_audit.yml; *_check.yml
-1.2.2.1,member1,Manual,"Updates, patches and security software reviewed",Review update state and local security policy,legacy/ansible/roles/member1/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-6.2.3.30,member1,Manual,Running and on-disk audit configuration reviewed,Compare actual runtime and persistent audit rules,legacy/ansible/roles/member1/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-3.3.1.1,member2,Automated,Ensure net.ipv4.ip_forward is configured,"Runtime=0, Persistent=0",legacy/ansible/roles/member2/tasks/rules/3.3.1.1_audit.yml; *_check.yml
-3.3.1.2,member2,Automated,Ensure net.ipv4.conf.all.forwarding is configured,"Runtime=0, Persistent=0",legacy/ansible/roles/member2/tasks/rules/3.3.1.2_audit.yml; *_check.yml
-3.3.1.3,member2,Automated,Ensure net.ipv4.conf.default.forwarding is configured,"Runtime=0, Persistent=0",legacy/ansible/roles/member2/tasks/rules/3.3.1.3_audit.yml; *_check.yml
-4.1.4,member2,Automated,Ensure ufw outgoing default is configured,deny (outgoing) or reject (outgoing),legacy/ansible/roles/member2/tasks/rules/4.1.4_audit.yml; *_check.yml
-5.1.24,member2,Automated,Ensure sshd ListenAddress is configured,Configured and runtime ListenAddress match CIS_VICTIM_IP:CIS_EXPECT_SSH_PORT from approved lab config,legacy/ansible/roles/member2/tasks/rules/5.1.24_audit.yml; *_check.yml
-2.1.4,member2,Manual,Listening services reviewed,"Approve services against host purpose, including TCP and UDP",legacy/ansible/roles/member2/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-3.1.1,member2,Manual,IPv6 status identified,Identify IPv6 use and assess local policy,legacy/ansible/roles/member2/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-5.4.3.1,member3,Automated,Ensure nologin is not listed in /etc/shells,nologin=absent,legacy/ansible/roles/member3/tasks/rules/5.4.3.1_audit.yml; *_check.yml
-5.4.3.2,member3,Automated,Ensure default user shell timeout is configured,"TMOUT=1-900, Readonly=true, Export=true",legacy/ansible/roles/member3/tasks/rules/5.4.3.2_audit.yml; *_check.yml
-7.1.1,member3,Automated,Ensure access to /etc/passwd is configured,"Mode=644 or more restrictive, UID=0, GID=0",legacy/ansible/roles/member3/tasks/rules/7.1.1_audit.yml; *_check.yml
-7.1.2,member3,Automated,Ensure access to /etc/passwd- is configured,"Mode=644 or more restrictive, UID=0, GID=0",legacy/ansible/roles/member3/tasks/rules/7.1.2_audit.yml; *_check.yml
-7.1.3,member3,Automated,Ensure access to /etc/group is configured,"Mode=644 or more restrictive, UID=0, GID=0",legacy/ansible/roles/member3/tasks/rules/7.1.3_audit.yml; *_check.yml
-7.1.13,member3,Manual,SUID and SGID files reviewed,"Review necessity, ownership and package provenance",legacy/ansible/roles/member3/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-1.1.1.11,member3,Manual,Unused filesystem modules reviewed,Review filesystem requirements before disabling modules,legacy/ansible/roles/member3/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-6.1.1.1.1,member4,Automated,Ensure journald service is active,Service=active,legacy/ansible/roles/member4/tasks/rules/6.1.1.1.1_audit.yml; *_check.yml
-6.1.2.1,member4,Automated,Ensure rsyslog is installed,"Package=rsyslog, Installed=True",legacy/ansible/roles/member4/tasks/rules/6.1.2.1_audit.yml; *_check.yml
-6.1.2.2,member4,Automated,Ensure rsyslog service is enabled and active,"Enabled=enabled, Active=active",legacy/ansible/roles/member4/tasks/rules/6.1.2.2_audit.yml; *_check.yml
-6.1.2.8,member4,Automated,Ensure rsyslog-gnutls is installed,"Package=rsyslog-gnutls, Installed=True",legacy/ansible/roles/member4/tasks/rules/6.1.2.8_audit.yml; *_check.yml
-6.1.2.9,member4,Automated,Ensure rsyslog forwarding uses gtls,StreamDriver=gtls,legacy/ansible/roles/member4/tasks/rules/6.1.2.9_audit.yml; *_check.yml
-6.1.1.1.4,member4,Manual,Journald access reviewed,"Review file/directory ownership, permissions and ACLs",legacy/ansible/roles/member4/vars/manual_results.yml.example; manual interpretation needs original Benchmark
-6.1.1.1.5,member4,Manual,Journald rotation reviewed,Review effective retention against approved local policy,legacy/ansible/roles/member4/vars/manual_results.yml.example; manual interpretation needs original Benchmark
+1.1.1.1,member1,Automated,Ensure cramfs kernel module is not available,Absent or unloaded + blacklist + install /bin/true or /bin/false,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.1.1.json"
+1.1.2.2.4,member1,Automated,Ensure noexec option set on /dev/shm partition,No output when /dev/shm is mounted with noexec,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.2.2.4.json"
+1.2.1.2,member1,Automated,Ensure weak dependencies are configured,"APT::Install-Recommends ""0""; APT::Install-Suggests ""0"";","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.2.1.2.json"
+1.2.1.4,member1,Automated,Ensure access to /etc/apt/trusted.gpg.d directory is configured,"Mode=755 or more restrictive, UID=0, GID=0","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.2.1.4.json"
+1.5.7,member1,Automated,Ensure Automatic Error Reporting is configured,Both checks return no output,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.5.7.json"
+1.2.2.1,member1,Manual,"Updates, patches and security software reviewed",Review simulated upgrades and reboot marker (apt update skipped),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.2.2.1.json"
+6.2.3.30,member1,Manual,Running and on-disk audit configuration reviewed,Review augenrules --check and runtime rules,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.2.3.30.json"
+3.3.1.1,member2,Automated,Ensure net.ipv4.ip_forward is configured,net.ipv4.ip_forward = 0 (runtime + persistent),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/3.3.1.1.json"
+3.3.1.2,member2,Automated,Ensure net.ipv4.conf.all.forwarding is configured,net.ipv4.conf.all.forwarding = 0 (runtime + persistent),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/3.3.1.2.json"
+3.3.1.3,member2,Automated,Ensure net.ipv4.conf.default.forwarding is configured,net.ipv4.conf.default.forwarding = 0 (runtime + persistent),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/3.3.1.3.json"
+4.1.4,member2,Automated,Ensure ufw outgoing default is configured,deny (outgoing) or reject (outgoing),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/4.1.4.json"
+5.1.24,member2,Automated,Ensure sshd ListenAddress is configured,listenaddress <Victim private IP>:22 + matching socket,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/5.1.24.json"
+2.1.4,member2,Manual,Listening services reviewed,"Approve services against host purpose, including TCP and UDP","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/2.1.4.json"
+3.1.1,member2,Manual,IPv6 status identified,Identify IPv6 use and assess local policy,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/3.1.1.json"
+5.4.3.1,member3,Automated,Ensure nologin is not listed in /etc/shells,No output (nologin absent),"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/5.4.3.1.json"
+5.4.3.2,member3,Automated,Ensure default user shell timeout is configured,"** PASS ** and readonly, exported TMOUT in 1..900","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/5.4.3.2.json"
+7.1.1,member3,Automated,Ensure access to /etc/passwd is configured,"Mode=644 or more restrictive, UID=0, GID=0","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/7.1.1.json"
+7.1.2,member3,Automated,Ensure access to /etc/passwd- is configured,"Mode=644 or more restrictive, UID=0, GID=0","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/7.1.2.json"
+7.1.3,member3,Automated,Ensure access to /etc/group is configured,"Mode=644 or more restrictive, UID=0, GID=0","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/7.1.3.json"
+7.1.13,member3,Manual,SUID and SGID files reviewed,"Review necessity, ownership and package provenance","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/7.1.13.json"
+1.1.1.11,member3,Manual,Unused filesystem modules reviewed,Review filesystem requirements before disabling modules,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/1.1.1.11.json"
+6.1.1.1.1,member4,Automated,Ensure journald service is active,active,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.1.1.1.json"
+6.1.2.1,member4,Automated,Ensure rsyslog is installed,rsyslog is installed,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.2.1.json"
+6.1.2.2,member4,Automated,Ensure rsyslog service is enabled and active,enabled + active,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.2.2.json"
+6.1.2.8,member4,Automated,Ensure rsyslog-gnutls is installed,rsyslog-gnutls is installed,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.2.8.json"
+6.1.2.9,member4,Automated,Ensure rsyslog forwarding uses gtls,"StreamDriver=""gtls"" + valid included omfwd","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.2.9.json"
+6.1.1.1.4,member4,Manual,Journald access reviewed,"Review file/directory ownership, permissions and ACLs","CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.1.1.4.json"
+6.1.1.1.5,member4,Manual,Journald rotation reviewed,Review effective retention against approved local policy,"CIS Ubuntu 24.04 v2.0.0 + lab checks, see expected/6.1.1.1.5.json"

@@ -1,0 +1,19 @@
+{
+  "id": "6.1.1.1.5",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 741,
+  "criterion": "Review effective retention against approved local policy",
+  "matcher": "manual",
+  "requires": [
+    "systemd-analyze",
+    "tac",
+    "grep"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "2a043c1eb1eb46492ae16ab8d42e2845cdac74bec3de7aec50f6d235e388c0b4"
+    }
+  ]
+}

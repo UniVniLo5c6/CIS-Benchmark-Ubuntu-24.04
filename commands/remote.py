@@ -14,6 +14,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'lib'))
+from integrity import verify_steps
+
 ID = re.compile(r"\d+(?:\.\d+)+\Z")
 SAFE_RUN = re.compile(r"[A-Za-z0-9T_-]+\Z")
 COLORS = {"PASS": "32", "FIXED": "32", "ALREADY_COMPLIANT": "32",
@@ -45,6 +48,10 @@ def brief_report(rows, action, host, run_id, *, color=False, width=None):
             output_label = f"\033[34m{output_label}\033[0m"
             expected_label = f"\033[34m{expected_label}\033[0m"
         actual = compact(row.get("actual"), max(12, width - 16))
+        if not actual:
+            actual = '(empty)'
+        if status == 'ERROR' or row['id'] == '1.2.2.1':
+            actual = compact(row.get('reason') or actual, max(12, width - 16))
         expected = compact(row.get("expected"), max(12, width - 16))
         print(f"{label} {row['id']}  {titles.get(row['id'], '')}")
         if len(actual) + len(expected) + len("  Output:   |  Expected: ") <= width:
@@ -163,6 +170,7 @@ def main():
                     raise RuntimeError("unsafe report archive")
             tf.extractall(target, filter="data")
         report = target / run_id
+        verify_steps(report, json.loads((report / "metadata.json").read_text()))
         with (report / "results.csv").open(newline="") as source:
             rows = list(csv.DictReader(source))
         for row in rows:

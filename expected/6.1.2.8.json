@@ -1,11 +1,20 @@
 {
   "id": "6.1.2.8",
   "type": "Automated",
-  "criterion": "Package=rsyslog-gnutls, Installed=True",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 764,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Package=rsyslog-gnutls Status=install ok installed"
+  "criterion": "rsyslog-gnutls is installed",
+  "matcher": "lines",
+  "requires": [
+    "dpkg-query"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "0a599e58ac4ab75f98a5ef0a57044f0ee6dbce48e35f7f0d3bd644bc2c2676f3"
+    }
+  ],
+  "fullmatch": [
+    "rsyslog-gnutls is installed"
   ]
 }

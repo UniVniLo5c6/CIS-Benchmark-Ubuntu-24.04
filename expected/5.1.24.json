@@ -1,11 +1,19 @@
 {
   "id": "5.1.24",
   "type": "Automated",
-  "criterion": "Configured and runtime ListenAddress match CIS_VICTIM_IP:CIS_EXPECT_SSH_PORT from approved lab config",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 585,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Configured=\\S+ Runtime=\\S+ Expected=\\S+"
+  "criterion": "listenaddress <Victim private IP>:22 + matching socket",
+  "matcher": "listen",
+  "requires": [
+    "sshd",
+    "grep",
+    "ss"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "5de4b44ca0524a8a476eca3941f5a914fc8ea66fa2dbeb4677aaa88422474137"
+    }
   ]
 }

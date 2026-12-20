@@ -1,0 +1,42 @@
+{
+  "id": "1.1.1.11",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 54,
+  "criterion": "Review filesystem requirements before disabling modules",
+  "matcher": "manual",
+  "requires": [
+    "findmnt",
+    "lsmod",
+    "modprobe",
+    "find",
+    "sort",
+    "readlink",
+    "basename",
+    "grep",
+    "cut",
+    "awk"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "53ed3e221c3539cd9758aefb8f562c736265d7ee5c0c87ee455b980368420e3e"
+    },
+    {
+      "file": "02-bash.sh",
+      "sha256": "2e2561a01e9b7c79f9402dc4a6ffdfdd7a5f97e322d6c52cb39b7f660d065091"
+    },
+    {
+      "file": "03-cmd.sh",
+      "sha256": "ff71b6ce5d11d3133b47aa50dd76c470886fe4306167bd1a8e1571c00b7a47fd"
+    },
+    {
+      "file": "04-cmd.sh",
+      "sha256": "149f54347375cbae9cda27bebd1ee072d26a24c8990aaebb3a02a6254ea00eb0"
+    },
+    {
+      "file": "05-bash.sh",
+      "sha256": "504b9e7b5ec7cf5e6d67c39d16789a78590c7c1627a9729d7538c40126698398"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "1.2.2.1",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 147,
+  "criterion": "Review simulated upgrades and reboot marker (apt update skipped)",
+  "matcher": "manual",
+  "requires": [
+    "apt"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "fce19748e510d4708a6d05c80b55c8c68130586fdec70ace2fca5df46b425de3",
+      "skip": "apt update writes package indexes"
+    },
+    {
+      "file": "02-cmd.sh",
+      "sha256": "1e51dc8f80d8185ac675a27ab2016eed7c7eae5d11dc479c0da80fe22c740652"
+    },
+    {
+      "file": "03-cmd.sh",
+      "sha256": "80c5f409ea63b5a70d79d0e230e5105257a464d64697c4f56dd513aa0874a35b"
+    }
+  ]
+}

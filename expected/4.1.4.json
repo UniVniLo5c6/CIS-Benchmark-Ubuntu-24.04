@@ -1,12 +1,21 @@
 {
   "id": "4.1.4",
   "type": "Automated",
-  "criterion": "deny (outgoing) or reject (outgoing)",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 524,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Status: active",
-    "Default:.*(?:deny|reject) \\(outgoing\\)"
+  "criterion": "deny (outgoing) or reject (outgoing)",
+  "matcher": "lines",
+  "requires": [
+    "ufw",
+    "awk"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "ed9a34a08c43afde50709263aaeb7b07fe62af020bfa329b8d2ced8985535d54"
+    }
+  ],
+  "fullmatch": [
+    "(deny|reject) \\(outgoing\\)"
   ]
 }

@@ -1,11 +1,18 @@
 {
   "id": "7.1.2",
   "type": "Automated",
-  "criterion": "Mode=644 or more restrictive, UID=0, GID=0",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 916,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Mode=\\d+, UID=0, GID=0"
-  ]
+  "criterion": "Mode=644 or more restrictive, UID=0, GID=0",
+  "matcher": "access",
+  "requires": [
+    "stat"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "83902592b78a70b3d5cc54378d89cac351a1bcd4dd3f8312bd71337891f69114"
+    }
+  ],
+  "max_mode": "0644"
 }

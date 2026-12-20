@@ -1,0 +1,18 @@
+{
+  "id": "3.1.1",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 378,
+  "criterion": "Identify IPv6 use and assess local policy",
+  "matcher": "manual",
+  "requires": [
+    "grep",
+    "sysctl"
+  ],
+  "steps": [
+    {
+      "file": "01-bash.sh",
+      "sha256": "8c9369aaf6fe4e6f95b0a05ba4d4e5f058e8d7b617ce55efa9ce5af6b337959c"
+    }
+  ]
+}

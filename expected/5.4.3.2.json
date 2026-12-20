@@ -1,11 +1,18 @@
 {
   "id": "5.4.3.2",
   "type": "Automated",
-  "criterion": "TMOUT=1-900, Readonly=true, Export=true",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 717,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Assignments=.*readonly=True; export=True; maximum=900"
+  "criterion": "** PASS ** and readonly, exported TMOUT in 1..900",
+  "matcher": "tmout",
+  "requires": [
+    "grep",
+    "awk"
+  ],
+  "steps": [
+    {
+      "file": "01-bash.sh",
+      "sha256": "03cee6ce11e43d5a42da6bf9df752e1a24b44f3327634d6e4cfffbe923c97d04"
+    }
   ]
 }

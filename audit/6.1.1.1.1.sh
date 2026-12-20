@@ -1,6 +1,3 @@
 #!/usr/bin/env bash
-# 6.1.1.1.1: Ensure journald service is active
-# Read-only check: rc 0 PASS, 1 FAIL, 2 ERROR, 4 applicability needs review.
-set -uo pipefail
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/checks.sh" || exit 2
-check_service systemd-journald.service
+# Ensure journald service is active
+exec bash "$(dirname "$0")/../lib/audit.sh" 6.1.1.1.1

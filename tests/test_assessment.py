@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -52,10 +53,26 @@ class AssessmentTests(unittest.TestCase):
         self.bin=self.base/'bin';self.bin.mkdir();self.reports=self.base/'reports'
         self.env=dict(os.environ,CIS_TEST_ROOT=str(self.fixture),CIS_REPORTS_DIR=str(self.reports),PYTHONDONTWRITEBYTECODE='1',CIS_CONFIG=str(self.base/'missing.env'))
         self.env['PATH']=str(self.bin)+':'+os.environ['PATH']
+        # Redirect absolute paths only in an isolated test copy. The production
+        # runner never edits CIS scripts. Pin each test copy independently.
+        self.root=self.base/'project'
+        for name in ('commands','lib','audit','expected','defaults','cis-original'):
+            shutil.copytree(ROOT/name,self.root/name,ignore=shutil.ignore_patterns('*.local','lab.env','__pycache__'))
+        for path in (self.root/'expected').glob('*.json'):
+            contract=json.loads(path.read_text())
+            for step in contract['steps']:
+                script=self.root/'cis-original/audit'/contract['id']/step['file']
+                text=script.read_text().replace('/usr/bin/apt-config','apt-config')
+                for prefix in ('/etc/', '/sys/module/', '/usr/lib/modules/', '/lib/modules/', '/lib/systemd/'):
+                    text=text.replace(prefix,str(self.fixture)+prefix)
+                script.write_text(text)
+                step['sha256']=hashlib.sha256(script.read_bytes()).hexdigest()
+            path.write_text(json.dumps(contract))
+        self.file('/etc/rsyslog.d/empty.conf')
         self.mock('stat', '''last=${!#}
 if [[ $last == "$CIS_TEST_ROOT"/* ]]; then
     mode=$(/usr/bin/stat -Lc '%a' "$last") || exit 1
-    printf '%s %s %s\\n' "$mode" "${MOCK_UID:-0}" "${MOCK_GID:-0}"
+    printf 'Access: (0%s/-rw-r--r--)  Uid: ( %s/ root) Gid: ( %s/ root)\\n' "$mode" "${MOCK_UID:-0}" "${MOCK_GID:-0}"
 else exec /usr/bin/stat "$@"; fi
 ''')
     def tearDown(self):self.tmp.cleanup()
@@ -63,8 +80,8 @@ else exec /usr/bin/stat "$@"; fi
         p=self.bin/name;p.write_text('#!/usr/bin/env bash\n'+body);p.chmod(0o755);return p
     def file(self,path,text='',mode=0o644):
         p=self.fixture/path.lstrip('/');p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text);p.chmod(mode);return p
-    def call(self,*args):return subprocess.run(['bash',str(ROOT/args[0]),*map(str,args[1:])],env=self.env,capture_output=True,text=True)
-    def py(self,*args):return subprocess.run(['python3',str(ROOT/'lib/report.py'),*map(str,args)],env=self.env,capture_output=True,text=True)
+    def call(self,*args):return subprocess.run(['bash',str(self.root/args[0]),*map(str,args[1:])],env=self.env,capture_output=True,text=True)
+    def py(self,*args):return subprocess.run(['python3',str(self.root/'lib/report.py'),*map(str,args)],env=self.env,capture_output=True,text=True)
     def runs(self):return sorted(self.reports.glob('*/metadata.json'),key=lambda p:p.stat().st_mtime_ns)
     def latest(self):return self.runs()[-1].parent
     def rows(self,run=None):
@@ -85,22 +102,54 @@ else exec /usr/bin/stat "$@"; fi
             self.assertTrue((ROOT/'audit'/f'{rid}.sh').is_file())
             if row['type']=='Automated':self.assertTrue((ROOT/'remediation'/f'{rid}.sh').is_file())
 
-    def test_expected_contracts_cover_only_automated_rules(self):
+    def test_contracts_and_original_scripts(self):
         cat=report.catalog()
-        files={p.stem for p in (ROOT/'expected').glob('*.json')}
-        self.assertEqual(files,{rid for rid,row in cat.items() if row['type']=='Automated'})
-        for rid in files:
+        self.assertEqual({p.stem for p in (ROOT/'expected').glob('*.json')},set(cat))
+        count=0
+        for rid,row in cat.items():
             contract=json.loads((ROOT/'expected'/f'{rid}.json').read_text())
-            self.assertEqual(contract['id'],rid)
-            self.assertTrue(contract['pass_stdout_patterns'])
+            self.assertEqual((contract['id'],contract['type'],contract['criterion']),(rid,row['type'],row['expected']))
+            for step in contract['steps']:
+                script=ROOT/'cis-original/audit'/rid/step['file']
+                self.assertEqual(hashlib.sha256(script.read_bytes()).hexdigest(),step['sha256'])
+                subprocess.run(['bash','-n',script],check=True)
+                count+=1
+        self.assertEqual(count,41)
 
-    def test_success_exit_without_expected_output_fails_closed(self):
-        output=self.base/'audit-output.txt'
-        output.write_text('unrelated output\n')
-        cmd=['python3',str(ROOT/'lib/expected.py'),'--rule','1.5.7','--output',str(output),'--audit-rc','0']
-        self.assertEqual(subprocess.run(cmd,capture_output=True).returncode,1)
-        output.write_text('Apport state=inactive\n')
-        self.assertEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+    def test_apt_raw_output_and_pipeline_failure(self):
+        for body,rc in [('printf \'APT::Install-Recommends "0";\\nAPT::Install-Suggests "0";\\n\'',0),
+                        ('echo unrelated',1),('exit 1',2),('echo broken >&2; exit 2',2)]:
+            with self.subTest(body=body):
+                self.mock('apt-config',body+'\n')
+                c=self.audit('1.2.1.2')
+                self.assertEqual(c.returncode,rc,c.stderr+c.stdout)
+                step=self.latest()/'steps/1.2.1.2/current'
+                self.assertEqual((step/'01-cmd.sh.out').read_bytes(),(self.latest()/'evidence/1.2.1.2.txt').read_bytes())
+                if rc==0:self.assertIn('APT::Install-',self.rows()[0]['actual'])
+
+    def test_apport_success_means_two_empty_results(self):
+        self.mock('dpkg-query','echo "install ok installed"\n')
+        self.mock('systemctl','if [[ $1 == show ]]; then echo inactive; else echo inactive; exit 3; fi\n')
+        p=self.file('/etc/default/apport','enabled=0\n')
+        self.assertEqual(self.audit('1.5.7').returncode,0)
+        self.assertEqual(self.rows()[0]['actual'],'')
+        p.write_text('enabled=1\n')
+        self.assertEqual(self.audit('1.5.7').returncode,1)
+        self.mock('systemctl','exit 1\n')
+        self.assertEqual(self.audit('1.5.7').returncode,2)
+
+    def test_tampered_source_blocks_fix(self):
+        self.file('/etc/group')
+        path=self.root/'cis-original/audit/7.1.3/01-cmd.sh'
+        path.write_text('echo bad\n')
+        self.assertEqual(self.audit('7.1.3').returncode,2)
+        self.assertIn('checksum mismatch',(self.latest()/'stderr/7.1.3.log').read_text())
+
+    def test_apt_update_never_launched(self):
+        self.mock('apt','[[ $1 == -s ]] || exit 88\necho simulated\n')
+        self.assertEqual(self.audit('1.2.2.1').returncode,3)
+        self.assertIn('skipped',self.rows()[0]['reason'])
+        self.assertEqual(self.rows()[0]['actual'],'simulated\n')
 
     def test_permission_states_and_bitmask(self):
         p=self.file('/etc/group','root:x:0:\n')
@@ -221,7 +270,7 @@ remediate_one 7.1.3
         self.mock('rsyslogd','exit 0\n')
         p=self.file('/etc/rsyslog.conf','# StreamDriver="gtls"\n')
         self.assertEqual(self.audit('6.1.2.9').returncode,1)
-        self.file('/etc/rsyslog.d/forward.conf','action(type="omfwd" target="log.example" protocol="tcp" StreamDriver="gtls")\n')
+        self.file('/etc/rsyslog.d/forward.conf','action(type="omfwd" target="log.example" protocol="tcp"\nStreamDriver="gtls")\n')
         self.assertEqual(self.audit('6.1.2.9').returncode,1) # unreferenced config must not count
         p.write_text('$IncludeConfig /etc/rsyslog.d/*.conf\n')
         self.assertEqual(self.audit('6.1.2.9').returncode,0)
@@ -237,7 +286,7 @@ remediate_one 7.1.3
             with self.subTest(params=params):
                 forward.write_text('if ($programname == "cis-nginx") then {\n'
                     'action(\n'+params+'\ntarget="172.31.90.33" port="6514"\n'
-                    'protocol="tcp" StreamDriver="gtls" StreamDriverMode="1"\n'
+                    'protocol="tcp"\nStreamDriver="gtls" StreamDriverMode="1"\n'
                     'StreamDriverAuthMode="x509/name"\n'
                     'StreamDriverPermittedPeers="cis-controller-02"\n'
                     'action.resumeRetryCount="-1"\n)\n}\n')
@@ -279,7 +328,7 @@ remediate_one 7.1.3
         self.assertEqual(c.returncode,2,c.stdout+c.stderr)
         self.assertEqual(self.rows()[0]['status'],'ERROR')
         self.assertIn('rsyslog configuration invalid',
-            (self.latest()/'evidence/6.1.2.9.txt').read_text())
+            (self.latest()/'steps/6.1.2.9/current/lab-check.out').read_text())
 
     def test_csv_output_private(self):
         self.file('/etc/group');self.audit('7.1.3');run=self.latest()
@@ -356,7 +405,9 @@ remediate_one 7.1.3
                 self.assertEqual(subprocess.run(['bash','-n',str(p)],capture_output=True).returncode,0)
 
     def test_sysctl_runtime_persistent_conflicts_and_read_errors(self):
-        self.env['MOCK_SYSCTL_VALUE']='0';self.mock('sysctl','echo "$MOCK_SYSCTL_VALUE"\n')
+        self.env['MOCK_SYSCTL_VALUE']='0';self.mock('sysctl','if [[ $1 == -n ]]; then echo "$MOCK_SYSCTL_VALUE"; else echo "$1 = $MOCK_SYSCTL_VALUE"; fi\n')
+        self.file('/etc/sysctl.conf','net.ipv4.ip_forward = 0\n')
+        self.file('/lib/systemd/systemd-sysctl','#!/bin/bash\nexit 0\n',0o755)
         cat=self.mock('sysctl-cat','cat "$CIS_TEST_ROOT/sysctl-data"\n');self.env['CIS_SYSCTL_CAT_BIN']=str(cat)
         p=self.file('/sysctl-data','# /etc/sysctl.d/60.conf\nnet.ipv4.ip_forward = 0\n')
         self.mock('ufw','echo "Status: inactive"\n')
@@ -365,9 +416,9 @@ remediate_one 7.1.3
         self.assertEqual(self.audit('3.3.1.1').returncode,1)
         cat.write_text('#!/usr/bin/env bash\nexit 2\n');self.assertEqual(self.audit('3.3.1.1').returncode,2)
 
-    def test_missing_apt_effective_value_is_error(self):
+    def test_incomplete_apt_output_fails(self):
         self.mock('apt-config','echo \'APT::Install-Recommends "0";\'\n')
-        self.assertEqual(self.audit('1.2.1.2').returncode,2)
+        self.assertEqual(self.audit('1.2.1.2').returncode,1)
 
     def test_module_read_error_absence_disabled_and_builtin(self):
         self.mock('uname','echo fixture-kernel\n');self.mock('lsmod','echo "Module Size Used by"\n')

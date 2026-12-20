@@ -1,0 +1,17 @@
+{
+  "id": "6.1.1.1.4",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 738,
+  "criterion": "Review file/directory ownership, permissions and ACLs",
+  "matcher": "manual",
+  "requires": [
+    "stat"
+  ],
+  "steps": [
+    {
+      "file": "01-bash.sh",
+      "sha256": "6e3d823729d95239a8cbd865d98223de3eb3ecece72c03dd5c92df8332bd1a19"
+    }
+  ]
+}

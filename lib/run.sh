@@ -34,13 +34,10 @@ capture_audit() {
     local id=$1 phase=${2:-current} out err
     out="$RUN_DIR/evidence/$id.txt"; err="$RUN_DIR/stderr/$id.log"
     if [[ $phase == before ]]; then out="$RUN_DIR/evidence/$id.before.txt"; err="$RUN_DIR/stderr/$id.before.log"; fi
-    bash "$CIS_PROJECT_ROOT/audit/$id.sh" > "$out" 2> "$err"
+    CIS_STEP_DIR="$RUN_DIR/steps/$id/$phase" bash "$CIS_PROJECT_ROOT/audit/$id.sh" > "$out" 2> "$err"
     AUDIT_RC=$?
     [[ $phase == before ]] && cp "$out" "$RUN_DIR/evidence/$id.txt"
-    if [[ ${RULE_TYPE[$id]} == Automated ]]; then
-        python3 "$CIS_PROJECT_ROOT/lib/expected.py" --rule "$id" --output "$out" --audit-rc "$AUDIT_RC" 2>> "$err"
-        AUDIT_RC=$?
-    fi
+    return 0
 }
 
 append_result() {
@@ -52,6 +49,7 @@ audit_one() {
     capture_audit "$id"
     if [[ ${RULE_TYPE[$id]} == Manual ]]; then
         if (( AUDIT_RC == 0 )); then status=PENDING; reason='Evidence collected; human reviewer must decide PASS/FAIL'
+            if [[ $status == PENDING && $id == 1.2.2.1 ]]; then reason='apt update skipped (writes cache). Review metadata freshness and simulated upgrades'; fi
         else status=ERROR; reason="Collector failed (rc=$AUDIT_RC); see stderr/$id.log"; fi
     else
         case $AUDIT_RC in

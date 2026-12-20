@@ -16,6 +16,9 @@ import sys
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'lib'))
+from integrity import steps_digest, verify_steps
+
 FIELDS=['run_id','host_id','host','action','member','id','type','status','actual','expected','reason','evidence','evidence_sha256']
 REVIEWS=['run_id','host_id','id','status','reviewer','reason','reviewed_at','evidence_sha256']
 STATUSES={'PASS','FAIL','ERROR','PENDING','NOT_APPLICABLE','SKIPPED','FIXED','FAILED','ALREADY_COMPLIANT','PENDING_CONFIRMATION'}
@@ -25,6 +28,8 @@ def fingerprint():
     config=Path(os.environ.get('CIS_CONFIG',str(ROOT/'defaults/lab.env')))
     data=b''.join((ROOT/'defaults'/n).read_bytes() for n in ['controls.csv','expected.env'])
     data+=b''.join(p.name.encode()+b'\0'+p.read_bytes() for p in sorted((ROOT/'expected').glob('*.json')))
+    for p in sorted((ROOT/'cis-original/audit').glob('*/*.sh')) + [ROOT/'lib'/f for f in ('audit.py','expected.py','checks.sh','policy.py','pipe-status.sh')]:
+        data+=str(p.relative_to(ROOT)).encode()+b'\0'+p.read_bytes()
     return hashlib.sha256(data+(config.read_bytes() if config.is_file() else b'')).hexdigest()
 def catalog():
     with (ROOT/'defaults/controls.csv').open(newline='') as f:rows=list(csv.DictReader(f))
@@ -55,6 +60,7 @@ def read_csv(path,fields=FIELDS):
 def save_meta(run,meta):atomic(run/'metadata.json',lambda f:json.dump(meta,f,ensure_ascii=False,indent=2))
 def read_run(run,complete=True):
     run=Path(run).resolve();meta=json.loads((run/'metadata.json').read_text());rows=read_csv(run/'results.csv');cat=catalog()
+    verify_steps(run, meta)
     expected=meta['expected_ids']
     if meta['action'] not in ['audit','reaudit','remediation'] or not isinstance(expected,list) or not expected or len(expected)!=len(set(expected)) or any(i not in cat for i in expected):raise ValueError('invalid run metadata/selection')
     if meta['host_id']!=host_id():raise ValueError('run belongs to another host/fixture')
@@ -105,6 +111,7 @@ def init(a):
     try:dirty=bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True,stderr=subprocess.DEVNULL))
     except subprocess.SubprocessError:dirty=None
     files=sorted(p for folder in ['audit','remediation','lib','commands','expected'] for p in (ROOT/folder).glob('*') if p.suffix in ['.sh','.py','.json'])
+    files+=sorted((ROOT/'cis-original/audit').glob('*/*.sh'))
     tree_hash=hashlib.sha256(b''.join(str(p.relative_to(ROOT)).encode()+b'\0'+p.read_bytes() for p in files)).hexdigest()
     m=dict(run_id=run.name,host=socket.gethostname(),host_id=host_id(),effective_uid=os.geteuid(),action=a.action,expected_ids=ids,definition_sha256=fingerprint(),source_commit=commit,source_dirty=dirty,source_tree_sha256=tree_hash,started_at=now(),complete=False,ssh_connection=os.environ.get('CIS_ORIGINAL_SSH_CONNECTION',''),fixture=bool(os.environ.get('CIS_TEST_ROOT')))
     save_meta(run,m);write_csv(run/'results.csv',[]);return 0
@@ -119,6 +126,7 @@ def append(a):
     rows.append(row);write_csv(run/'results.csv',rows);print(f'[{a.status}] {rid} {" ".join((a.reason or text).split())[:160]}');return 0
 def finish(a):
     run,m,rows=read_run(a.run,complete=False);m['finished_at']=now();m['complete']=not a.interrupted and set(r['id'] for r in rows)==set(m['expected_ids'])
+    m['steps_sha256']=steps_digest(run)
     if a.interrupted:m['interrupted']=True
     save_meta(run,m)
     if not m['complete']:print('ERROR: incomplete/interrupted run',file=sys.stderr);return 2

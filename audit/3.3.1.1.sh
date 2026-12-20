@@ -1,6 +1,3 @@
 #!/usr/bin/env bash
-# 3.3.1.1: Ensure net.ipv4.ip_forward is configured
-# Read-only check: rc 0 PASS, 1 FAIL, 2 ERROR, 4 applicability needs review.
-set -uo pipefail
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/checks.sh" || exit 2
-check_sysctl net.ipv4.ip_forward "$CIS_EXPECT_FORWARDING"
+# Ensure net.ipv4.ip_forward is configured
+exec bash "$(dirname "$0")/../lib/audit.sh" 3.3.1.1

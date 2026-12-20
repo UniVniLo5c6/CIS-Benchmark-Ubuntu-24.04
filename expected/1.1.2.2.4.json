@@ -1,11 +1,18 @@
 {
   "id": "1.1.2.2.4",
   "type": "Automated",
-  "criterion": "noexec=present",
   "benchmark_version": "2.0.0",
   "benchmark_printed_page": 80,
-  "source_verification": "repository adaptation; CIS audit text not verified verbatim",
-  "pass_stdout_patterns": [
-    "Mount=/dev/shm Options=.*\\bnoexec\\b"
+  "criterion": "No output when /dev/shm is mounted with noexec",
+  "matcher": "empty",
+  "requires": [
+    "findmnt",
+    "grep"
+  ],
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "2e9587bd96366a167d9dc8cd517a7a1d655c95f7338a6793c9b8649371e756b6"
+    }
   ]
 }

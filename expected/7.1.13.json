@@ -1,0 +1,20 @@
+{
+  "id": "7.1.13",
+  "type": "Manual",
+  "benchmark_version": "2.0.0",
+  "benchmark_printed_page": 941,
+  "criterion": "Review necessity, ownership and package provenance",
+  "matcher": "manual",
+  "requires": [
+    "findmnt",
+    "find",
+    "stat",
+    "awk"
+  ],
+  "steps": [
+    {
+      "file": "01-bash.sh",
+      "sha256": "52ad6d5f90e6af16bd97cde3181c44ef72817ddf66aa4d965040a6fa095aebd7"
+    }
+  ]
+}
