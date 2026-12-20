@@ -5,7 +5,7 @@ trong PDF cho đủ 28 ID, loại Automated/Manual và đường dẫn script nh
 
 Mở [Bash theo ID](../cis-original/README.md) để xem các lệnh đã trích.
 Các wrapper trong `audit/`, phép chấm và các bước kiểm tra bổ sung là mã của nhóm.
-`remediation/` vẫn là bản triển khai riêng. Trang in trong bảng là trang mở đầu
+Wrapper `remediation/` gọi [lệnh trích từ phần Remediation](../cis-original/remediation/README.md) khi có lệnh cụ thể. Trang in trong bảng là trang mở đầu
 của mục, phần Audit có thể bắt đầu ở trang tiếp theo.
 
 Mục TLS 6.1.2.9 tìm StreamDriver bằng grep, sau đó lab còn kiểm tra cấu hình được

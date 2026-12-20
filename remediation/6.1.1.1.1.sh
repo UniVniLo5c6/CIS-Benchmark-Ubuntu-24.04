@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
-
+# Site adapter. The pinned CIS commands live separately under cis-original/remediation/.
+. "$(cd "$(dirname "$0")/../lib" && pwd)/remediation_guard.sh" || exit 2
 set -euo pipefail
-
-systemctl unmask systemd-journald.service
-systemctl start systemd-journald.service
-
-systemctl is-active systemd-journald.service
+cis_step 01-cmd.sh
+cis_step 02-cmd.sh

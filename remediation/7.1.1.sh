@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
+# Site adapter. The pinned CIS commands live separately under cis-original/remediation/.
+. "$(cd "$(dirname "$0")/../lib" && pwd)/remediation_guard.sh" || exit 2
 set -euo pipefail
-target=/etc/passwd
-[[ -f $target ]] || { echo 'ERROR: account file missing' >&2; exit 2; }
-mode=$(stat -Lc '%a' "$target")
-new_mode=$(printf '%04o' "$((8#$mode & 8#$CIS_EXPECT_ACCOUNT_MODE))")
-chown "$CIS_EXPECT_UID:$CIS_EXPECT_GID" "$target"
-chmod "$new_mode" "$target"
-stat -Lc 'Mode=%a, UID=%u, GID=%g' "$target"
+cis_regular_target /etc/passwd
+[[ -f /etc/passwd ]] || exit 2
+cis_step 01-cmd.sh
+cis_step 02-cmd.sh

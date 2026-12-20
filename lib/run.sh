@@ -99,33 +99,36 @@ backup_rule() {
 execute_fix() {
     local id=$1
     backup_rule "$id" || return 2
-    CIS_APPLY=1 bash "$CIS_PROJECT_ROOT/remediation/$id.sh" > "$RUN_DIR/evidence/$id.fix.txt" 2> "$RUN_DIR/stderr/$id.fix.log"
+    CIS_APPLY=1 python3 -B "$CIS_PROJECT_ROOT/lib/fix.py" apply "$id" "$RUN_DIR/steps/$id/fix" > "$RUN_DIR/evidence/$id.fix.txt" 2> "$RUN_DIR/stderr/$id.fix.log"
 }
 
 remediate_one() {
     local id=$1 approval='' rc
     capture_audit "$id" before
     case $AUDIT_RC in
-        0) append_result "$id" ALREADY_COMPLIANT 'Already passed; no changes made'; return ;;
+        0) append_result "$id" SKIPPED 'Already compliant (pre-check PASS), no changes made'; return ;;
+        4) append_result "$id" SKIPPED 'Review applicability before changing the host'; return ;;
         1) ;; # Only a conclusive FAIL permits remediation.
         *) append_result "$id" ERROR "Pre-check rc=$AUDIT_RC: no remediation attempted"; return ;;
     esac
     if [[ $APPLY != true ]]; then append_result "$id" SKIPPED 'Dry run: --apply is required to change the host'; return; fi
     case $id in
+        3.3.1.*) approval=$APPROVE_FORWARDING ;;
+        1.1.2.2.4) approval=$APPROVE_SHM ;;
         4.1.4) approval=$APPROVE_FIREWALL ;;
         5.1.24) approval=$APPROVE_SSH ;;
         6.1.2.9) approval=$APPROVE_TLS ;;
     esac
     if [[ -n $approval && $approval != true ]]; then append_result "$id" SKIPPED 'Specific risk approval not provided'; return; fi
-    if [[ $id == 4.1.4 || $id == 5.1.24 ]]; then
+    if [[ $id == 4.1.4 || $id == 5.1.24 || $id == 3.3.1.* ]]; then
         if ! network_preflight; then append_result "$id" ERROR 'Network preflight failed; no change attempted'; return; fi
     fi
     execute_fix "$id"; rc=$?
-    if (( rc != 0 )); then append_result "$id" ERROR "Remediation rc=$rc; inspect fix log and backup; rollback may still be pending"; return; fi
     capture_audit "$id"
+    if (( rc != 0 )); then append_result "$id" ERROR "Remediation rc=$rc; inspect fix log and backup; rollback may still be pending"; return; fi
     case $AUDIT_RC in
         0)
-            if [[ $id == 4.1.4 || $id == 5.1.24 ]]; then
+            if [[ $id == 4.1.4 || $id == 5.1.24 || $id == 3.3.1.* ]]; then
                 append_result "$id" PENDING_CONFIRMATION 'Post-check passed; open a NEW SSH connection and use commands/confirm.sh'
             else append_result "$id" FIXED 'Remediation completed and post-check passed'; fi ;;
         1) append_result "$id" FAILED 'Post-check remains FAIL; inspect backup and recover explicitly' ;;
@@ -137,7 +140,7 @@ run_usage() {
     echo 'Usage: commands/{audit,reaudit,remediate}.sh [--rule ID | --member memberN] [--reports-dir DIR]'
     echo 'Reaudit: --baseline RUN_DIR required; repeats measurements and creates a comparison.'
     echo 'Remediate: dry-run by default; --apply requires --baseline RUN_DIR and root.'
-    echo 'Separate approvals: --approve-firewall, --approve-ssh, --approve-tls.'
+    echo 'Separate approvals: --approve-firewall, --approve-ssh, --approve-tls, --approve-shm, --approve-forwarding.'
 }
 
 cis_run() {
@@ -145,7 +148,7 @@ cis_run() {
     umask 077
     local rule='' member='' baseline='' reports=${CIS_REPORTS_DIR:-"$CIS_PROJECT_ROOT/reports"} selected id rc=0 baseline_ids
     local -a select_args=() ids=() ordered=()
-    APPLY=false; APPROVE_FIREWALL=false; APPROVE_SSH=false; APPROVE_TLS=false
+    APPLY=false; APPROVE_FIREWALL=false; APPROVE_SSH=false; APPROVE_TLS=false; APPROVE_SHM=false; APPROVE_FORWARDING=false
     while (( $# )); do
         case $1 in
             --rule|--member|--baseline|--reports-dir)
@@ -155,6 +158,8 @@ cis_run() {
             --apply) APPLY=true; shift ;;
             --approve-firewall) APPROVE_FIREWALL=true; shift ;;
             --approve-ssh) APPROVE_SSH=true; shift ;;
+            --approve-forwarding) APPROVE_FORWARDING=true; shift ;;
+            --approve-shm) APPROVE_SHM=true; shift ;;
             --approve-tls) APPROVE_TLS=true; shift ;;
             --help|-h) run_usage; return 0 ;;
             *) cis_error "unknown argument: $1"; return 2 ;;
@@ -192,6 +197,10 @@ cis_run() {
             cis_error '--apply requires remediation, root, host-bound baseline, and no fixture mode'; return 2;
         }
     fi
+    if [[ $APPLY == true ]]; then
+        exec 9>/run/lock/cis-remediation.lock || return 2
+        flock -n 9 || { cis_error 'another remediation is running'; return 2; }
+    fi
     install -d -m 700 "$reports" || return 2
     reports=$(cd "$reports" && pwd)
     RUN_DIR="$reports/$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM"
@@ -202,6 +211,7 @@ cis_run() {
     trap 'python3 "$REPORT_TOOL" finish --run "$RUN_DIR" --interrupted >/dev/null 2>&1; exit 130' INT
     trap 'python3 "$REPORT_TOOL" finish --run "$RUN_DIR" --interrupted >/dev/null 2>&1; exit 143' TERM
     if [[ $action == remediation ]]; then
+        export CIS_FORWARDING_APPROVED=$APPROVE_FORWARDING
         export CIS_BACKUP_DIR="/var/backups/cis-layout/$(basename "$RUN_DIR")"
         export CIS_SSHD_LISTEN_ADDRESS=${CIS_VICTIM_IP:-} CIS_SSHD_LISTEN_PORT=$CIS_EXPECT_SSH_PORT
         export CIS_SSHD_LISTEN_APPROVED=$APPROVE_SSH CIS_UFW_OUTGOING_APPROVED=$APPROVE_FIREWALL

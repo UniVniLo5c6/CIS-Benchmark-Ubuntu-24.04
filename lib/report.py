@@ -24,11 +24,14 @@ REVIEWS=['run_id','host_id','id','status','reviewer','reason','reviewed_at','evi
 STATUSES={'PASS','FAIL','ERROR','PENDING','NOT_APPLICABLE','SKIPPED','FIXED','FAILED','ALREADY_COMPLIANT','PENDING_CONFIRMATION'}
 def now():return datetime.now(timezone.utc).isoformat()
 def digest(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def fix_sources():
+    files = sorted((ROOT/'cis-original/remediation').glob('*/*'))
+    return files + sorted((ROOT/'remediation').glob('*.sh')) + [ROOT/'lib'/name for name in ('fix.py','remediation_guard.sh','sysctl_fix.sh','run.sh','network.sh')]
 def fingerprint():
     config=Path(os.environ.get('CIS_CONFIG',str(ROOT/'defaults/lab.env')))
     data=b''.join((ROOT/'defaults'/n).read_bytes() for n in ['controls.csv','expected.env'])
     data+=b''.join(p.name.encode()+b'\0'+p.read_bytes() for p in sorted((ROOT/'expected').glob('*.json')))
-    for p in sorted((ROOT/'cis-original/audit').glob('*/*.sh')) + [ROOT/'lib'/f for f in ('audit.py','expected.py','checks.sh','policy.py','pipe-status.sh')]:
+    for p in fix_sources() + sorted((ROOT/'cis-original/audit').glob('*/*.sh')) + [ROOT/'lib'/f for f in ('audit.py','expected.py','checks.sh','policy.py','pipe-status.sh')]:
         data+=str(p.relative_to(ROOT)).encode()+b'\0'+p.read_bytes()
     return hashlib.sha256(data+(config.read_bytes() if config.is_file() else b'')).hexdigest()
 def catalog():
@@ -77,7 +80,7 @@ def read_run(run,complete=True):
         if set(row)!=set(FIELDS) or row['status'] not in STATUSES:raise ValueError('invalid record schema/status')
         allowed=({'PENDING','PASS','FAIL','ERROR'} if row['type']=='Manual' else {'PASS','FAIL','ERROR','NOT_APPLICABLE'}) if meta['action'] in ['audit','reaudit'] else {'ALREADY_COMPLIANT','SKIPPED','FIXED','FAILED','ERROR','PENDING_CONFIRMATION'}
         if row['status'] not in allowed or (meta['action']=='remediation' and row['type']=='Manual'):raise ValueError('status incompatible with action/type')
-        if row['status']=='PENDING_CONFIRMATION' and rid not in ['4.1.4','5.1.24']:raise ValueError('unexpected network confirmation control')
+        if row['status']=='PENDING_CONFIRMATION' and rid not in ['4.1.4','5.1.24','3.3.1.1','3.3.1.2','3.3.1.3']:raise ValueError('unexpected network confirmation control')
         ev=run/'evidence'/f'{rid}.txt'
         if row['evidence']!=f'evidence/{rid}.txt' or not ev.is_file() or digest(ev)!=row['evidence_sha256']:raise ValueError(f'evidence changed/missing: {rid}')
         if row['type']=='Manual' and row['status'] in ['PASS','FAIL']:
@@ -88,7 +91,8 @@ def code(rows):
     states={r['status'] for r in rows}
     if not rows or 'ERROR' in states:return 2
     if states & {'FAIL','FAILED'}:return 1
-    if states & {'PENDING','NOT_APPLICABLE','SKIPPED','PENDING_CONFIRMATION'}:return 3
+    if states & {'PENDING','NOT_APPLICABLE','PENDING_CONFIRMATION'}:return 3
+    if any(r['status']=='SKIPPED' and not r['reason'].startswith('Already compliant') for r in rows):return 3
     return 0
 def show(run,details=True):
     run,m,rows=read_run(run)
@@ -112,6 +116,7 @@ def init(a):
     except subprocess.SubprocessError:dirty=None
     files=sorted(p for folder in ['audit','remediation','lib','commands','expected'] for p in (ROOT/folder).glob('*') if p.suffix in ['.sh','.py','.json'])
     files+=sorted((ROOT/'cis-original/audit').glob('*/*.sh'))
+    files=sorted(set(files+fix_sources()))
     tree_hash=hashlib.sha256(b''.join(str(p.relative_to(ROOT)).encode()+b'\0'+p.read_bytes() for p in files)).hexdigest()
     m=dict(run_id=run.name,host=socket.gethostname(),host_id=host_id(),effective_uid=os.geteuid(),action=a.action,expected_ids=ids,definition_sha256=fingerprint(),source_commit=commit,source_dirty=dirty,source_tree_sha256=tree_hash,started_at=now(),complete=False,ssh_connection=os.environ.get('CIS_ORIGINAL_SSH_CONNECTION',''),fixture=bool(os.environ.get('CIS_TEST_ROOT')))
     save_meta(run,m);write_csv(run/'results.csv',[]);return 0

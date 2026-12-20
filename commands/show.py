@@ -33,17 +33,26 @@ def main():
         print(f"{row['id']:14} {row['status']:22} {row['reason'] or row['actual'][:100]}")
         if a.rule:
             print(f"\n--- EXPECTED (recorded) ---\n{row['expected']}")
-            for phase in ('before', 'current'):
+            for phase in ('before', 'fix', 'current'):
                 directory = run / 'steps' / a.rule / phase
                 if not (directory / 'result.json').exists():
                     continue
                 trace = json.loads((directory / 'result.json').read_text())
                 spec = trace.get('expected', {})
-                print(f"--- {phase} | CIS p.{spec.get('benchmark_printed_page', '?')} | {spec.get('matcher', '?')} ---")
+                if phase == 'fix':
+                    plan = trace['plan']
+                    print(f"--- fix | CIS pp. {plan['printed_pages']} | {plan['source']} | wrapper rc={trace.get('wrapper_rc')} ---")
+                    if plan.get('adapter'):
+                        print(plan['adapter'])
+                else:
+                    print(f"--- {phase} | CIS p.{spec.get('benchmark_printed_page', '?')} | {spec.get('matcher', '?')} ---")
                 for step in trace['steps']:
                     name = step['file']
                     if 'skipped' in step:
                         print(f"{name} skipped: {step['skipped']}")
+                        continue
+                    if phase == 'fix':
+                        print(f"{name} rc={step['rc']}")
                         continue
                     print(f"{name} rc={step['rc']} pipeline={step['pipeline']}")
                     if name == 'lab-check':

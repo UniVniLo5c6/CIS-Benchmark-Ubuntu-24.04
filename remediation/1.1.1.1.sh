@@ -1,12 +1,31 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
+# Site adapter. The pinned CIS commands live separately under cis-original/remediation/.
+. "$(cd "$(dirname "$0")/../lib" && pwd)/remediation_guard.sh" || exit 2
 set -euo pipefail
+config=/etc/modprobe.d/60-cramfs.conf
+cis_regular_target "$config"
 refs=$(awk '$1=="cramfs" {print $3}' /proc/modules)
 if [[ -n $refs && ( $refs != 0 || -n $(findmnt -rn -t cramfs) ) ]]; then
-    echo 'ERROR: cramfs is in use; manual intervention required' >&2; exit 2
+    cis_error 'cramfs is in use'
 fi
-if [[ -n $refs ]]; then modprobe -r cramfs; fi
-config=/etc/modprobe.d/60-cramfs.conf
-printf 'install cramfs /bin/false\nblacklist cramfs\n' > "$config"
-chmod 644 "$config"
+if [[ -n $refs ]]; then
+    cis_step 01-cmd.sh || [[ $? == 1 ]] || exit 2
+else
+    cis_step 01-cmd.sh 'Module is unloaded'
+fi
+if grep -q '^cramfs ' /proc/modules; then
+    cis_step 02-cmd.sh
+else
+    cis_step 02-cmd.sh 'Module is unloaded'
+fi
+if [[ -f $config ]] && grep -Fxq 'install cramfs /bin/false' "$config"; then
+    cis_step 03-cmd.sh 'Install directive already present'
+else
+    cis_step 03-cmd.sh
+fi
+if grep -Fxq 'blacklist cramfs' "$config"; then
+    cis_step 04-cmd.sh 'Blacklist already present'
+else
+    cis_step 04-cmd.sh
+fi
+chmod 0644 "$config"

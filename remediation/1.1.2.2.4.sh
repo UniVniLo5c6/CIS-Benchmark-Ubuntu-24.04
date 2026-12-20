@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
+# Site adapter for CIS configuration instructions and lab safety checks.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
 
 set -euo pipefail
@@ -19,8 +19,8 @@ if [[ "$fstype" != "tmpfs" ]]; then
 fi
 
 # Save original configuration
-backup=$(mktemp /etc/fstab.cis.XXXXXX)
-cp -a "$fstab" "$backup"
+backup="$CIS_BACKUP_DIR/1.1.2.2.4/etc/fstab"
+[[ -f $backup ]] || exit 2
 
 # Update persistent mount configuration
 python3 - "$source_dev" "$fstype" "$options" <<'PY'
@@ -76,7 +76,7 @@ fi
 systemctl daemon-reload
 
 # Apply configuration
-if ! mount -o remount /dev/shm; then
+if ! cis_step 01-cmd.sh; then
     cp -a "$backup" "$fstab"
     systemctl daemon-reload
     echo "Remount failed; restored fstab backup"

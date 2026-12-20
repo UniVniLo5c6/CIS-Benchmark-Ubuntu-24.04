@@ -56,7 +56,7 @@ class AssessmentTests(unittest.TestCase):
         # Redirect absolute paths only in an isolated test copy. The production
         # runner never edits CIS scripts. Pin each test copy independently.
         self.root=self.base/'project'
-        for name in ('commands','lib','audit','expected','defaults','cis-original'):
+        for name in ('commands','lib','audit','expected','defaults','cis-original','remediation'):
             shutil.copytree(ROOT/name,self.root/name,ignore=shutil.ignore_patterns('*.local','lab.env','__pycache__'))
         for path in (self.root/'expected').glob('*.json'):
             contract=json.loads(path.read_text())
@@ -418,22 +418,69 @@ remediate_one 7.1.3
         self.assertEqual(c.returncode,3);self.assertEqual(self.rows(new.pop())[0]['status'],'PENDING')
 
     def test_generated_apt_and_tmout_configs(self):
-        for rid,start,target_name,want in [
-            ('1.2.1.2',"printf '%s\\n'",'apt.conf','APT::Install-Recommends "0";\nAPT::Install-Suggests "0";\n'),
-            ('5.4.3.2',"printf '%s\\n'",'profile.sh',None),
+        for rid,target,want in [
+            ('1.2.1.2','/etc/apt/apt.conf.d/60-no-weak-dependencies','APT::Install-Recommends "0";\nAPT::Install-Suggests "0";'),
+            ('5.4.3.2','/etc/profile.d/50-tmout.sh','# Set TMOUT to 900 seconds\ntypeset -xr TMOUT=900'),
         ]:
-            script=(ROOT/f'remediation/{rid}.sh').read_text()
-            begin=script.index(start)
-            end=script.index('> "$config"' if rid=='1.2.1.2' else '> "$target"',begin)
-            snippet=script[begin:end]+('> "$config"' if rid=='1.2.1.2' else '> "$target"')
-            p=self.base/target_name
-            preamble=f'CIS_EXPECT_RECOMMENDS=0; CIS_EXPECT_SUGGESTS=0; CIS_EXPECT_TMOUT_MAX=900; config={shlex.quote(str(p))}; target={shlex.quote(str(p))};\n'
-            c=subprocess.run(['bash','-c',preamble+snippet],capture_output=True,text=True)
-            self.assertEqual(c.returncode,0,c.stderr)
-            if want is not None:self.assertEqual(p.read_text(),want)
-            else:
-                self.assertEqual(p.read_text().splitlines()[1:],['TMOUT=900','readonly TMOUT','export TMOUT'])
-                self.assertEqual(subprocess.run(['bash','-n',str(p)],capture_output=True).returncode,0)
+            script=(ROOT/'cis-original/remediation'/rid/'01-cmd.sh').read_text()
+            self.assertIn('> '+target,script)
+            path=self.base/'sample.conf'
+            subprocess.run(['bash','-c',script.replace(target,shlex.quote(str(path)))],check=True)
+            self.assertEqual(path.read_text().strip(),want)
+
+    def test_all_remediation_sources_pinned(self):
+        import fix
+        plans={rid:fix.plan(rid) for rid,r in report.catalog().items() if r['type']=='Automated'}
+        self.assertEqual(len(plans),20)
+        self.assertEqual(sum(len(c['steps']) for c,_ in plans.values()),38)
+        self.assertEqual({r for r,(c,_) in plans.items() if not c['steps']},{'5.1.24','5.4.3.1','6.1.2.9'})
+        for spec,folder in plans.values():
+            for step in spec['steps']:
+                subprocess.run(['bash','-n',folder/step['file']],check=True)
+
+    def test_purge_excluded_and_changed_step_rejected(self):
+        import fix
+        from unittest.mock import patch
+        rid='1.5.7'
+        with patch.object(fix,'ROOT',self.root):
+            plan,folder=fix.plan(rid)
+            (self.base/'result.json').write_text(json.dumps(dict(plan=plan,steps=[])))
+            with patch.object(fix.subprocess,'run') as command:
+                with self.assertRaises(ValueError):fix.step(rid,self.base,'03-cmd.sh')
+                (folder/'01-cmd.sh').write_text('exit 0\n')
+                with self.assertRaises(ValueError):fix.step(rid,self.base,'01-cmd.sh')
+                command.assert_not_called()
+
+    def test_precheck_pass_skips_without_fix(self):
+        self.file('/etc/group',mode=0o644)
+        self.assertEqual(self.audit('7.1.3').returncode,0)
+        c=self.call('commands/remediate.sh','--baseline',self.latest(),'--rule','7.1.3')
+        self.assertEqual(c.returncode,0,c.stdout+c.stderr)
+        run=Path(c.stdout.split('Run directory: ',1)[1].splitlines()[0])
+        self.assertEqual(self.rows(run)[0]['status'],'SKIPPED')
+        self.assertFalse((run/'steps/7.1.3/fix').exists())
+
+    def test_remediate_status_requires_post_audit(self):
+        for after,fix_rc,expected in [(0,0,'FIXED'),(1,0,'FAILED'),(2,0,'ERROR'),(0,1,'ERROR')]:
+            script=f'''. {shlex.quote(str(ROOT/'lib/run.sh'))}
+APPLY=true; n=0
+capture_audit() {{ n=$((n+1)); if ((n==1)); then AUDIT_RC=1; else AUDIT_RC={after}; fi; }}
+execute_fix() {{ return {fix_rc}; }}
+append_result() {{ echo "$n $2"; }}
+remediate_one 7.1.3'''
+            c=subprocess.run(['bash','-c',script],env=self.env,capture_output=True,text=True)
+            self.assertEqual(c.stdout.strip(),f'2 {expected}')
+
+    def test_risky_change_requires_approval(self):
+        script=f'''. {shlex.quote(str(ROOT/'lib/run.sh'))}
+APPLY=true; APPROVE_FORWARDING=false; APPROVE_SHM=false
+capture_audit() {{ AUDIT_RC=1; }}
+execute_fix() {{ echo UNEXPECTED; }}
+append_result() {{ echo "$2"; }}
+remediate_one 3.3.1.1
+remediate_one 1.1.2.2.4'''
+        c=subprocess.run(['bash','-c',script],env=self.env,capture_output=True,text=True)
+        self.assertEqual(c.stdout.split(),['SKIPPED','SKIPPED'])
 
     def test_sysctl_runtime_persistent_conflicts_and_read_errors(self):
         self.env['MOCK_SYSCTL_VALUE']='0';self.mock('sysctl','if [[ $1 == -n ]]; then echo "$MOCK_SYSCTL_VALUE"; else echo "$1 = $MOCK_SYSCTL_VALUE"; fi\n')

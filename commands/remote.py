@@ -50,7 +50,7 @@ def brief_report(rows, action, host, run_id, *, color=False, width=None):
         actual = compact(row.get("actual"), max(12, width - 16))
         if not actual:
             actual = '(empty)'
-        if status == 'ERROR' or row['id'] == '1.2.2.1':
+        if status in {'ERROR', 'SKIPPED', 'FAILED', 'PENDING_CONFIRMATION'} or row['id'] == '1.2.2.1':
             actual = compact(row.get('reason') or actual, max(12, width - 16))
         expected = compact(row.get("expected"), max(12, width - 16))
         print(f"{label} {row['id']}  {titles.get(row['id'], '')}")
@@ -92,7 +92,7 @@ def main():
     p.add_argument("--baseline", help="run ID on the same Victim")
     p.add_argument("--apply", action="store_true")
     p.add_argument("--verbose", action="store_true", help="show the complete remote console output")
-    for flag in ("firewall", "ssh", "tls"):
+    for flag in ("firewall", "ssh", "tls", "forwarding", "shm"):
         p.add_argument("--approve-" + flag, action="store_true")
     a = p.parse_args()
     if a.rule and not ID.fullmatch(a.rule): p.error("invalid CIS rule ID")
@@ -134,7 +134,7 @@ def main():
         if a.member: args += ["--member", a.member]
         if a.baseline: args += ["--baseline", f"{remote_base}/reports/{a.baseline}"]
         if a.apply: args += ["--apply"]
-        for flag in ("firewall", "ssh", "tls"):
+        for flag in ("firewall", "ssh", "tls", "forwarding", "shm"):
             if getattr(a, "approve_" + flag): args += ["--approve-" + flag]
         command = " ".join(q(v) for v in args)
         script = ("set -u\n"
@@ -154,6 +154,23 @@ def main():
         run = Path(matches[0]); run_id = run.name
         if run.parent != Path(remote_base) / "reports":
             raise RuntimeError("unexpected remote report path")
+        # Only the explicitly approved forwarding transaction can confirm here.
+        # SSH and UFW changes still require the operator's own fresh session.
+        if (a.action == 'remediate' and a.apply and a.approve_forwarding
+                and not a.approve_firewall and not a.approve_ssh and codes[0] == '3'
+                and re.search(r'^\[PENDING_CONFIRMATION\] 3\.3\.1\.', output, re.M)):
+            print("Reconnecting to verify SSH, services and forwarding before cancelling rollback...", flush=True)
+            confirm = (f"cd {q(remote_base + '/source')} || exit 2\n"
+                       f"sudo -n env CIS_CONFIG={q(remote_base + '/lab.env')} "
+                       f"bash commands/confirm.sh --run {q(str(run))}\n"
+                       "printf 'CONFIRM_EXIT=%s\\n' \"$?\"\n")
+            checked = remote(a.ssh_config, a.host, confirm, capture=True).stdout.decode(errors='replace')
+            if a.verbose:
+                print(checked, end='')
+            match = re.search(r'^CONFIRM_EXIT=(\d+)$', checked, re.M)
+            codes = [match[1] if match else '2']
+            if codes[0] not in ('0', '3'):
+                print('Confirmation failed. Check rollback timer and re-audit.', file=sys.stderr)
         target = a.output.resolve() / a.host / run_id
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         target.mkdir(parents=True, exist_ok=False, mode=0o700)

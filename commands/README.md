@@ -3,7 +3,7 @@
 | Lệnh | Đọc gì | Ghi gì | Kết quả console |
 |---|---|---|---|
 | `audit.sh` | `defaults/`, `audit/<ID>.sh`, trạng thái Victim | run mới: CSV, evidence, stderr, metadata | ID, trạng thái, RUN_DIR |
-| `remediate.sh` | baseline audit, `remediation/<ID>.sh`, approval | snapshot và run sửa, pre/post evidence | ALREADY_COMPLIANT / SKIPPED / FIXED / FAILED / ERROR |
+| `remediate.sh` | baseline audit, `remediation/<ID>.sh`, approval | snapshot và run sửa, pre/post evidence | SKIPPED / FIXED / FAILED / ERROR |
 | `reaudit.sh` | baseline và **cùng** `audit/<ID>.sh` | run mới + comparison.csv | trạng thái trước/sau |
 | `review.sh` | evidence của mục Manual | reviews.csv | quyết định và người duyệt |
 | `summary.sh` | run trên đúng Victim | không ghi | kiểm tra toàn vẹn, số trạng thái |
@@ -46,4 +46,4 @@ chọn lượt audit/reaudit mới nhất có ID đó. Đưa đường dẫn run
 kết quả remediation.
 
 Mã thoát wrapper: 0 đạt hết, 1 có FAIL, 2 có ERROR/report lỗi, 3 còn
-PENDING/SKIPPED/NOT_APPLICABLE. Manual thu được dữ liệu chỉ là PENDING.
+PENDING/SKIPPED chưa giải quyết/NOT_APPLICABLE. Manual thu được dữ liệu chỉ là PENDING.

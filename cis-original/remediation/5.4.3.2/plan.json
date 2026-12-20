@@ -1,0 +1,15 @@
+{
+  "id": "5.4.3.2",
+  "benchmark_version": "2.0.0",
+  "printed_pages": [
+    719
+  ],
+  "source": "commands",
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "b8d67f21bbd38db59804f8b0f67545e6cbf413d784a3caaf15e2c9e0a7101bbe"
+    }
+  ],
+  "adapter": "Check conflicting entries. Preserve the CIS assignment and protect non-Bash shells."
+}

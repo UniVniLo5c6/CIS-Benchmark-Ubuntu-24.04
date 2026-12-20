@@ -21,10 +21,20 @@ for row in csv.DictReader(open(sys.argv[1])):
     if row['status']=='PENDING_CONFIRMATION':print(row['id'])
 PY
 ) || exit 2
+if grep -q '^3\.3\.1\.' <<< "$pending"; then
+    python3 - "$run/results.csv" <<'PY' || exit 2
+import csv,sys
+with open(sys.argv[1]) as f:
+    for row in csv.DictReader(f):
+        if row['id'].startswith('3.3.1.') and row['status'] in ('ERROR','FAILED'):
+            raise SystemExit('Forwarding checks incomplete, keep rollback armed')
+PY
+fi
 [[ -n $pending ]] || { echo 'ERROR: no pending network rules in this run' >&2; exit 2; }
-units=()
+declare -A units=()
 for id in $pending; do
     case $id in
+        3.3.1.[123]) unit="cis-ipv4-$(basename "$run")" ;;
         4.1.4) unit="cis-layout-ufw-$(basename "$run")" ;;
         5.1.24) unit=cis-5-1-24-rollback ;;
         *) echo 'ERROR: unexpected pending control' >&2; exit 2 ;;
@@ -32,9 +42,9 @@ for id in $pending; do
     systemctl is-active --quiet "$unit.timer" || { echo "ERROR: timer inactive/already fired: $unit" >&2; exit 2; }
     systemctl is-active --quiet "$unit.service" && { echo "ERROR: rollback already running: $unit" >&2; exit 2; }
     bash "$root/audit/$id.sh" || exit 2
-    units+=("$unit.timer")
+    units["$unit.timer"]=1
 done
-for unit in "${units[@]}"; do
+for unit in "${!units[@]}"; do
     systemctl stop "$unit" || exit 2
     systemctl is-active --quiet "$unit" && exit 2
 done

@@ -1,0 +1,22 @@
+{
+  "id": "6.1.2.2",
+  "benchmark_version": "2.0.0",
+  "printed_pages": [
+    752
+  ],
+  "source": "commands",
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "853a517c500c57b35e9a04b292f39c0343c775aa80dcfeb8e1ef260674809d1a"
+    },
+    {
+      "file": "02-cmd.sh",
+      "sha256": "1098e387b6c41225401d5be921b2f8a7db3f9420898208e27c7fee2199233ffb"
+    },
+    {
+      "file": "03-cmd.sh",
+      "sha256": "5ae2ae6cbe980818632bd26f99dc16cb06a29aeb5add42dcad46dedd1f9a50fe"
+    }
+  ]
+}

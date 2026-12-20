@@ -1,0 +1,18 @@
+{
+  "id": "6.1.1.1.1",
+  "benchmark_version": "2.0.0",
+  "printed_pages": [
+    730
+  ],
+  "source": "commands",
+  "steps": [
+    {
+      "file": "01-cmd.sh",
+      "sha256": "a62da0073b6fe608f7d8e4356f28422817a7142c604989646676adb5a2456b9f"
+    },
+    {
+      "file": "02-cmd.sh",
+      "sha256": "c29dedb8e0a73a4ac06f066b0604320a2b9162e076d5ff251840f62794d0cc4c"
+    }
+  ]
+}

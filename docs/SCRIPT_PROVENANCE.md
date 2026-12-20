@@ -7,5 +7,4 @@ xác nhận mã repo là bản chép nguyên văn**.
 
 [Bản trích Bash](../cis-original/README.md) gồm 41 tệp. Mã tra cứu SHA-256 của từng
 tệp nằm trong [expected](../expected/README.md). `docs/original-scripts.json` chỉ
-truy nguồn 40 script Ansible cũ. Các wrapper, parser và mã remediation là phần
-triển khai của repo. Không có bước AI sinh hoặc sửa lệnh trong khi audit.
+truy nguồn 40 script Ansible cũ. Wrapper và parser do nhóm triển khai. Xem [nguồn remediation](../cis-original/remediation/README.md) cho 20 mục Automated. Không có bước AI sinh hoặc sửa lệnh trong khi audit.

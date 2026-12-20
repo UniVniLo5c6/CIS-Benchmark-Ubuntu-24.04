@@ -1,36 +1,19 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
-
+# Site adapter. The pinned CIS commands live separately under cis-original/remediation/.
+. "$(cd "$(dirname "$0")/../lib" && pwd)/remediation_guard.sh" || exit 2
 set -euo pipefail
 shopt -s nullglob
-
-target="/etc/profile.d/50-tmout.sh"
-files=(/etc/*bashrc /etc/profile /etc/profile.d/*.sh)
-
-# Refuse to overwrite conflicting shell configurations
-for file in "${files[@]}"; do
+target=/etc/profile.d/50-tmout.sh
+cis_regular_target "$target"
+for file in /etc/*bashrc /etc/profile /etc/profile.d/*.sh; do
     [[ "$file" == "$target" ]] && continue
-
     if grep -Pq '^[^#\n\r]*\bTMOUT\b' "$file"; then
-        echo "Conflicting TMOUT configuration: $file"
-        echo "Manual review required"
-        exit 2
+        cis_error "Review conflicting assignment in $file"
     fi
 done
-
-if [[ -f "$target" && ! -e "${target}.cis.bak" ]]; then
-    cp -a "$target" "${target}.cis.bak"
-fi
-
-printf '%s\n' \
-    '# Interactive Bash timeout; this is not a timeout for every shell or application' \
-    "TMOUT=$CIS_EXPECT_TMOUT_MAX" \
-    'readonly TMOUT' \
-    'export TMOUT' \
-    > "$target"
-
-chown root:root "$target"
-chmod 644 "$target"
-
+cis_step 01-cmd.sh
+# On Ubuntu /etc/profile also runs in dash, which lacks Bash typeset.
+sed -i '1i [ -n "${BASH_VERSION:-}" ] || return 0' "$target"
 bash -n "$target"
+chown root:root "$target"
+chmod 0644 "$target"

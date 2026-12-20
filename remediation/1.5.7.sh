@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
+# Site adapter for CIS configuration instructions and lab safety checks.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
 
 set -euo pipefail
@@ -34,8 +34,11 @@ load_state=$(systemctl show apport.service \
     --property=LoadState --value)
 
 if [[ "$load_state" != "not-found" ]]; then
-    systemctl stop apport.service
-    systemctl mask apport.service
+    cis_step 01-cmd.sh
+    cis_step 02-cmd.sh
+else
+    cis_step 01-cmd.sh "Unit not found"
+    cis_step 02-cmd.sh "Unit not found"
 fi
 
 echo "Automatic Error Reporting disabled"

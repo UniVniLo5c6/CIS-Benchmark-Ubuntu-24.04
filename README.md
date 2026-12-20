@@ -45,7 +45,7 @@ thu thành công sẽ ở trạng thái PENDING. Mục 1.2.2.1 bỏ qua apt upda
 tránh thay đổi bộ nhớ đệm APT. Sau khi đổi bản mã hãy audit lấy baseline mới.
 
 `remediation/1.5.7.sh` chỉ được gọi khi pre-check FAIL và có `--apply`.
-Dry run là SKIPPED; nếu pre-check đã đạt là ALREADY_COMPLIANT. Sau sửa,
+Dry run và pre-check đã đạt đều là SKIPPED, phân biệt bằng reason. Sau sửa,
 runner gọi lại chính script audit: đạt thì FIXED, còn FAIL thì FAILED.
 `reaudit` tạo lượt đo độc lập và `comparison.csv`; PASS của lượt này là kết
 quả đánh giá sau sửa. Xem cả điều kiện, stdout và stderr bằng `cis-show 1.5.7`.
@@ -113,12 +113,11 @@ CSV được ghi atomic, escape dấu phẩy/ngoặc kép/xuống dòng bằng t
 | ERROR | Không thực thi/đọc/đánh giá được; không được tự sửa như FAIL |
 | PENDING | Manual đã thu dữ liệu nhưng chưa có quyết định người duyệt |
 | NOT_APPLICABLE | Có tình huống cần xác minh phạm vi, không tự tính PASS |
-| ALREADY_COMPLIANT | Trước sửa đã đạt, không thay đổi |
-| SKIPPED | Chưa apply hoặc chưa phê duyệt thay đổi; không tính đạt |
+| SKIPPED | Đã đạt trước khi sửa hoặc chưa áp dụng. Xem lý do |
 | FIXED / FAILED | Sau sửa đã đạt / vẫn không đạt |
 | PENDING_CONFIRMATION | Network post-check đạt nhưng còn chờ SSH mới và xác nhận rollback |
 
-Exit code của wrapper: **0** khi toàn bộ kết quả đã giải quyết đạt; **1** nếu có FAIL/FAILED; **2** nếu có ERROR, báo cáo hỏng/thiếu hoặc lỗi thực thi; **3** nếu còn PENDING/SKIPPED/NOT_APPLICABLE/PENDING_CONFIRMATION mà không có lỗi ưu tiên cao hơn. Không để lệnh xuất CSV ghi đè mã lỗi.
+Exit code của wrapper: **0** khi toàn bộ kết quả đã giải quyết đạt; **1** nếu có FAIL/FAILED; **2** nếu có ERROR, báo cáo hỏng/thiếu hoặc lỗi thực thi; **3** nếu còn PENDING/SKIPPED chưa giải quyết/NOT_APPLICABLE/PENDING_CONFIRMATION mà không có lỗi ưu tiên cao hơn. Không để lệnh xuất CSV ghi đè mã lỗi.
 
 Script audit Automated dùng rc 0/1/2; rc 4 dành cho applicability. Collector Manual trả 0 nghĩa là thu dữ liệu thành công, **không phải compliance PASS**; wrapper chuyển thành PENDING.
 
@@ -144,6 +143,8 @@ Re-audit kế thừa đúng danh sách ID của baseline, đo lại rồi tạo 
 
 ## Remediation
 
+Xem [các lệnh CIS](cis-original/remediation/README.md) và [hướng dẫn wrapper](remediation/README.md). Mục /dev/shm yêu cầu `--approve-shm`. Các mục IPv4 yêu cầu `--approve-forwarding` và có hẹn giờ khôi phục. Phải kiểm tra tác động lên Docker.
+
 ```bash
 # Mặc định dry-run: có check trước, không sửa; SKIPPED và exit 3 là bình thường.
 sudo bash commands/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3
@@ -152,7 +153,7 @@ sudo bash commands/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3
 sudo bash commands/remediate.sh --baseline RUN_DIR_AUDIT --rule 7.1.3 --apply
 ```
 
-Pre-check PASS → ALREADY_COMPLIANT; pre-check ERROR → ERROR và không gọi fix. Chỉ pre-check FAIL mới được sửa. Sau sửa check lại; rc khác 0/1 vẫn là ERROR. Các mục Manual không nằm trong wrapper sửa tự động.
+Pre-check PASS → SKIPPED (exit 0 nếu không còn mục cần xử lý). pre-check ERROR → ERROR và không gọi fix. Chỉ pre-check FAIL mới được sửa. Sau sửa check lại; rc khác 0/1 vẫn là ERROR. Các mục Manual không nằm trong wrapper sửa tự động.
 
 File snapshot ở `/var/backups/cis-layout/<remediation-run>/<ID>/`. Các script gốc có thể tạo thêm backup riêng và in đường dẫn trong fix log. Không phải mọi thay đổi package/service/runtime đều có thể hoàn nguyên bằng cách chép file; README trong snapshot ghi rõ giới hạn. Không tự động restore hàng loạt khi chưa biết tác động.
 

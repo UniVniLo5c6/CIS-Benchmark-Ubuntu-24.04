@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Original remediation retained; launched through the guarded assessment wrapper.
+# Site adapter for CIS configuration instructions and lab safety checks.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/remediation_guard.sh"
 set -euo pipefail
 [[ ${CIS_UFW_OUTGOING_APPROVED:-false} == true && -n ${CIS_BACKUP_DIR:-} ]] || exit 2
@@ -39,5 +39,5 @@ done
 ufw allow out 80/tcp
 ufw allow out 443/tcp
 ufw allow out 123/udp
-ufw default deny outgoing
+cis_step 01-cmd.sh
 echo "Rollback scheduled: $unit.timer; confirm from a NEW Controller SSH session"
