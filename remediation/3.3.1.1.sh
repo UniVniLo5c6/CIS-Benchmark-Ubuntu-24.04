@@ -129,6 +129,38 @@ if [[ "$l_current" != "$l_option = $l_value" ]]; then
         >> "$CONFIG_FILE"
 fi
 
+# Prevent Docker from re-enabling net.ipv4.ip_forward on daemon restart/reboot
+if command -v dockerd >/dev/null 2>&1; then
+    DOCKER_DAEMON_JSON="/etc/docker/daemon.json"
+    if [[ -e "$DOCKER_DAEMON_JSON" && ! -L "$DOCKER_DAEMON_JSON" ]]; then
+        cp -a --parents "$DOCKER_DAEMON_JSON" "$BACKUP_DIR"
+    fi
+    docker_rc=0
+    python3 - "$DOCKER_DAEMON_JSON" <<'PY' || docker_rc=$?
+import json, os, sys
+p = sys.argv[1]
+if os.path.islink(p):
+    raise SystemExit("Refusing symlink daemon.json")
+raw = open(p).read().strip() if os.path.exists(p) else ""
+data = json.loads(raw) if raw else {}
+if data.get("ip-forward") is False:
+    raise SystemExit(0)
+data["ip-forward"] = False
+os.makedirs(os.path.dirname(p), exist_ok=True)
+with open(p, "w") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+raise SystemExit(3)
+PY
+    if [[ $docker_rc -eq 3 ]]; then
+        systemctl is-active --quiet docker && systemctl restart docker
+        echo "Configured Docker daemon ip-forward=false"
+    elif [[ $docker_rc -ne 0 ]]; then
+        echo "ERROR: Failed to configure $DOCKER_DAEMON_JSON" >&2
+        exit 2
+    fi
+fi
+
 # Reload sysctl configuration as specified by CIS
 sysctl --system
 

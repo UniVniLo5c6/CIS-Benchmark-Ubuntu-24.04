@@ -148,6 +148,9 @@ check_ssh() {
     [[ -n ${CIS_VICTIM_IP:-} ]] || { cis_error 'configure CIS_VICTIM_IP in defaults/lab.env'; return 2; }
     python3 -c 'import ipaddress,sys;ipaddress.IPv4Address(sys.argv[1])' "$CIS_VICTIM_IP" || return 2
     local cfg sockets effective listening expected
+    if [[ -z ${CIS_TEST_ROOT:-} && $EUID -eq 0 && ! -d /run/sshd ]]; then
+        install -d -m 755 /run/sshd || return 2
+    fi
     cfg=$(sshd -T 2>&1) || { cis_error "$cfg"; return 2; }
     sockets=$(ss -Hlnt "sport = :$CIS_EXPECT_SSH_PORT" 2>&1) || { cis_error "$sockets"; return 2; }
     effective=$(awk '$1=="listenaddress" {print $2}' <<< "$cfg" | sort -u)

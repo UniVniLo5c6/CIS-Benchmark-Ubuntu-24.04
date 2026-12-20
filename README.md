@@ -27,6 +27,7 @@ lib/            Điều phối dùng chung, parser, CSV và ràng buộc minh ch
 tests/          Fixture/offline regression tests
 reports/        Một thư mục riêng cho mỗi lượt chạy, không commit
 legacy/ansible/ Bản Ansible gốc để truy nguồn; không nằm trên đường chạy mới
+legacy/v2/      Tài liệu, sơ đồ và cấu hình lịch sử của topo v2 (Controller-02/Victim-02)
 ```
 
 Giữ wrapper trong một thư mục là phù hợp: wrapper chọn phạm vi, gọi engine và trả exit code; không nhét phép kiểm tra của từng rule vào wrapper. Re-audit gọi lại đúng script trong `audit/`, không có bản sao logic.
@@ -45,20 +46,20 @@ runner gọi lại chính script audit: đạt thì FIXED, còn FAIL thì FAILED
 `reaudit` tạo lượt đo độc lập và `comparison.csv`; PASS của lượt này là kết
 quả đánh giá sau sửa. Xem cả điều kiện, stdout và stderr bằng `cis-show 1.5.7`.
 
-## Triển khai lên AWS hiện có
+## Triển khai lên AWS (topo v3)
 
-Muốn chạy từ local qua Controller tới Victim và xem output gốc, xem
-[remote workflow](deployment/REMOTE_WORKFLOW.md). Nguồn script hiện tại và
-giới hạn đối chiếu CIS được ghi ở [script provenance](docs/SCRIPT_PROVENANCE.md).
-
-Cặp đang dùng là Controller-02 và Victim-02. Xem [runbook triển khai](deployment/README.md),
-[sơ đồ mạng và hiện trạng AWS](docs/NETWORK.md), [Mermaid hiện trạng](docs/network-current.mmd)
-và [Mermaid đề xuất](docs/network-proposed.mmd). Hai máy cùng public subnet; Controller
-là SSH jump/receiver, không phải router. Không dùng OpenTofu trong luồng này.
+Luồng hiện hành dùng topo **v3** gồm 3 máy: `cis-controller-v3` (public SSH jump,
+lưu archive), `cis-victim-v3` (private subnet, chạy Bash assessment + Docker demo)
+và `cis-logger-v3` (private subnet, nhận rsyslog TLS 6514). Xem
+[deployment/README.md](deployment/README.md), [deployment/AWS_V3.md](deployment/AWS_V3.md),
+[deployment/LAM_LAI_V3.md](deployment/LAM_LAI_V3.md) và sơ đồ [docs/network-v3.mmd](docs/network-v3.mmd).
+Nguồn script hiện tại và giới hạn đối chiếu CIS được ghi ở
+[docs/SCRIPT_PROVENANCE.md](docs/SCRIPT_PROVENANCE.md).
 
 `deployment/package-release.sh` đóng gói một commit và SHA-256, giữ Git identity,
-không mang cấu hình local hoặc credential. `deployment/ssh_config.example` là inventory
-SSH mẫu để triển khai qua Controller; IP cần được xác minh lại trước khi dùng.
+không mang cấu hình local hoặc credential. Dùng `deployment/ssh_config.v3.example`
+và `deployment/lab.env.v3.example` làm mẫu cấu hình local (chép sang `*.v3.local`,
+quyền `600`, không commit). Tài liệu topo v2 cũ được lưu tại `legacy/v2/`.
 
 ## Chuẩn bị
 

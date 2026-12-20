@@ -258,6 +258,19 @@ remediate_one 7.1.3
                 self.assertEqual(c.returncode,1,c.stdout+c.stderr)
                 self.assertEqual(self.rows()[0]['status'],'FAIL')
 
+    def test_tls_rejects_parallel_plaintext_forwarding(self):
+        self.mock('rsyslogd','exit 0\n')
+        conf=self.file('/etc/rsyslog.conf')
+        for content in [
+            'action(type="omfwd" StreamDriver="gtls")\naction(type="omfwd" target="10.0.0.1")\n',
+            'action(type="omfwd" StreamDriver="gtls")\n*.* @@10.0.0.1:514\n',
+        ]:
+            with self.subTest(content=content):
+                conf.write_text(content)
+                c=self.audit('6.1.2.9')
+                self.assertEqual(c.returncode,1,c.stdout+c.stderr)
+                self.assertEqual(self.rows()[0]['status'],'FAIL')
+
     def test_tls_queue_configuration_still_requires_valid_rsyslog_syntax(self):
         self.mock('rsyslogd','echo "invalid configuration" >&2; exit 1\n')
         self.file('/etc/rsyslog.conf',

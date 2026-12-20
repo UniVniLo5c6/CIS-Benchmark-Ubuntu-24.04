@@ -113,8 +113,6 @@ cis-log-pki*/
 
 # Bash assessment local configuration and generated artifacts
 /defaults/lab.env
-/reports/*
-!/reports/.gitkeep
 /legacy/ansible/reports/*
 !/legacy/ansible/reports/.gitkeep
 

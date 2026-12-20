@@ -106,7 +106,10 @@ def tls_check(root):
         print('No explicit omfwd action found; unsupported legacy/global-only forwarding needs review')
         return 2 if re.search(r'@@?|DefaultNetstreamDriver',text) else 1
     print('Forward actions:',forwards)
-    if not any(p.get('streamdriver','').lower()=='gtls' for p in forwards):return 1
+    if not all(p.get('streamdriver','').lower()=='gtls' for p in forwards):
+        print('Non-gtls omfwd action detected');return 1
+    if re.search(r'(?m)^[^#\n$]*[ \t]@@?[A-Za-z0-9\[]',text):
+        print('Legacy plaintext forwarding detected');return 1
     p=subprocess.run(['rsyslogd','-N1'],capture_output=True,text=True)
     if p.returncode:print('ERROR: rsyslog configuration invalid:',p.stderr);return 2
     print('gtls configured; delivery and peer authentication require separate service verification')
