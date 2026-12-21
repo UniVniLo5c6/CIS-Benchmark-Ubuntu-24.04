@@ -1,0 +1,16 @@
+# Inventory mau cho topo v3 (3 EC2).
+# Chep thanh ansible/inventory/v3.ini (khong commit) va dam bao deployment/ssh_config.v3.local da dung.
+
+[controller]
+cis-controller-v3
+
+[victim]
+cis-victim-v3
+
+[logger]
+cis-logger-v3
+
+[all:vars]
+ansible_user=ubuntu
+ansible_python_interpreter=/usr/bin/python3
+ansible_ssh_common_args=-F deployment/ssh_config.v3.local -o BatchMode=yes

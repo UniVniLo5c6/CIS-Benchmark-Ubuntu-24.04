@@ -121,3 +121,9 @@ cis-log-pki*/
 /deployment/known_hosts.local
 /deployment/ssh_config.v3.local
 /deployment/lab.env.v3.local
+
+# Local Ansible v3 inventory
+/ansible/inventory/v3.ini
+
+# Goss binary
+/goss/goss

@@ -1,0 +1,281 @@
+---
+# Run from the repository root. Audit and reaudit never package remediation scripts.
+- name: Run Goss against the pinned CIS Ubuntu audit scripts
+  hosts: "{{ 'localhost' if (goss_local | default(false) | bool) else 'victim' }}"
+  gather_facts: false
+  become: "{{ inventory_hostname != 'localhost' }}"
+  vars:
+    project: "{{ (playbook_dir + '/../..') | realpath }}"
+    # origin/refactor/layout-and-shell-contract. Review a new commit before changing this pin.
+    source_sha: "161e9acc3b07fd4d358d8af9f2a6a734d2a3789f"
+    goss_sha: "87dd36cfa1b8b50554e6e2ca29168272e26755b19ba5438341f7c66b36decc19"
+    goss_binary_local: "{{ project }}/goss/goss"
+    local_reports: "{{ project }}/reports/goss/{{ inventory_hostname }}"
+    report_dir: "{{ local_reports }}/{{ work.path | basename }}"
+    goss_action: audit
+    goss_apply: false
+    approve_forwarding: false
+    baseline: ""
+    run_mode: "{{ ('apply' if goss_apply | bool else 'dry-run') if goss_action == 'remediate' else 'scan' }}"
+    rule: ""
+    member: ""
+  tasks:
+    - name: Check selection before packaging
+      ansible.builtin.assert:
+        that:
+          - not ansible_check_mode
+          - goss_action in ['audit', 'remediate', 'reaudit']
+          - goss_action != 'remediate' or (inventory_hostname == 'cis-victim-v3' and (ansible_connection | default('ssh')) == 'ssh')
+          - not (goss_apply | bool) or goss_action == 'remediate'
+          - not (approve_forwarding | bool) or (goss_apply | bool)
+          - not baseline or goss_action == 'reaudit'
+          - not baseline or baseline is match('^cis-goss-[0-9]{8}T[0-9]{6}Z-[a-zA-Z0-9_-]+$')
+          - inventory_hostname is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+          - not (rule and member)
+          - member in ['', 'member1', 'member2', 'member3', 'member4']
+          - rule == '' or rule is match('^[0-9]+(\.[0-9]+)+$')
+          - source_sha is match('^[0-9a-f]{40}$')
+        fail_msg: "Check scope and options. Remediation requires cis-victim-v3 via SSH."
+
+    - name: Check machine architecture
+      ansible.builtin.command: uname -sm
+      register: cpu
+      changed_when: false
+      failed_when: cpu.rc != 0 or (cpu.stdout | default('')) != 'Linux x86_64'
+
+    - name: Check the operator's Goss v0.4.9 binary
+      delegate_to: localhost
+      become: false
+      ansible.builtin.stat:
+        path: "{{ goss_binary_local }}"
+        checksum_algorithm: sha256
+      register: binary
+      failed_when: binary.stat is not defined or binary.stat.exists and (binary.stat.checksum | default('')) != goss_sha
+
+    - name: Create isolated local staging directory
+      delegate_to: localhost
+      become: false
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cis-goss-build-
+      register: build
+
+    - name: Deploy temporary audit bundle and retrieve the complete report
+      block:
+        - name: Package the reviewed Git tree, excluding configurations and fixes
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv:
+              - git
+              - -C
+              - "{{ project }}"
+              - archive
+              - --format=tar.gz
+              - "--output={{ build.path }}/audit.tar.gz"
+              - "{{ source_sha }}"
+              - audit
+              - cis-original/audit
+              - defaults/controls.csv
+              - defaults/expected.env
+              - expected
+              - lib
+          changed_when: false
+
+        - name: Generate the selected Goss commands on the calling machine
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv: [python3, -B, "{{ project }}/goss/generate.py", --commit, "{{ source_sha }}",
+                   --rule, "{{ rule }}", --member, "{{ member }}",
+                   --output, "{{ build.path }}/goss.yaml"]
+          changed_when: false
+
+        - name: Package guarded fixes only for remediation
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv: [git, -C, "{{ project }}", archive, --format=tar.gz, "--output={{ build.path }}/fix.tar.gz",
+                   "{{ source_sha }}", commands/remediate.sh, commands/confirm.sh, remediation, cis-original/remediation]
+          when: goss_action == 'remediate'
+          changed_when: false
+
+        - name: Download a verified binary only if no local Goss is available
+          delegate_to: localhost
+          become: false
+          ansible.builtin.get_url:
+            url: https://github.com/goss-org/goss/releases/download/v0.4.9/goss-linux-amd64
+            dest: "{{ build.path }}/goss"
+            checksum: "sha256:{{ goss_sha }}"
+            mode: "0700"
+          when: not binary.stat.exists
+
+        - name: Create private work directory on target
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: "cis-goss-{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}-"
+          register: work
+
+        - name: Extract original audit scripts and expected outputs
+          ansible.builtin.unarchive:
+            src: "{{ build.path }}/audit.tar.gz"
+            dest: "{{ work.path }}"
+
+        - name: Deploy the exact Goss commands generated on the calling machine
+          ansible.builtin.copy:
+            src: "{{ build.path }}/goss.yaml"
+            dest: "{{ work.path }}/goss.yaml"
+            mode: "0600"
+
+        - name: Install guarded remediation scripts for this run
+          ansible.builtin.unarchive:
+            src: "{{ build.path }}/fix.tar.gz"
+            dest: "{{ work.path }}"
+          when: goss_action == 'remediate'
+
+        - name: Copy Goss and the command suite generator
+          ansible.builtin.copy:
+            src: "{{ item.src }}"
+            dest: "{{ work.path }}/{{ item.name }}"
+            mode: "0700"
+          loop:
+            - name: goss
+              src: "{{ goss_binary_local if binary.stat.exists else build.path + '/goss' }}"
+            - name: cis.py
+              src: "{{ project }}/goss/cis.py"
+
+        - name: Copy remediation adapter
+          ansible.builtin.copy:
+            src: "{{ project }}/goss/remediate.py"
+            dest: "{{ work.path }}/remediate.py"
+            mode: "0600"
+          when: goss_action == 'remediate'
+
+        - name: Verify executable before running it on the target
+          ansible.builtin.stat:
+            path: "{{ work.path }}/goss"
+            checksum_algorithm: sha256
+          register: deployed
+          failed_when: (deployed.stat.checksum | default('')) != goss_sha
+
+        - name: Provide trusted target-specific settings for the v3 lab
+          ansible.builtin.copy:
+            src: "{{ lab_env_src | default(project + '/deployment/lab.env.v3.local') }}"
+            dest: "{{ work.path }}/defaults/lab.env"
+            mode: "0600"
+          no_log: true
+          when: inventory_hostname != 'localhost'
+
+        - name: Run Goss and interpret the audit exit codes
+          ansible.builtin.command:
+            chdir: "{{ work.path }}"
+            argv: [python3, -B, cis.py, --action, "{{ goss_action }}", --mode, "{{ run_mode }}", --commit, "{{ source_sha }}", --member, "{{ member }}", --rule, "{{ rule }}"]
+          environment:
+            CIS_CONFIG: "{{ work.path }}/defaults/lab.env"
+            CIS_VICTIM_IP: "{{ goss_local_ip | default('') }}"
+            CIS_TEST_ROOT: ""
+          register: scan
+          changed_when: false
+          failed_when: (scan.rc | default(99)) not in [0, 1, 2] or ' records | ' not in (scan.stdout | default(''))
+
+        - name: Create private report directory on the calling machine
+          delegate_to: localhost
+          become: false
+          ansible.builtin.file:
+            path: "{{ report_dir }}"
+            state: directory
+            mode: "0700"
+
+        - name: Fetch results, suite and evidence before evaluating failures
+          ansible.builtin.fetch:
+            src: "{{ work.path }}/{{ item }}"
+            dest: "{{ report_dir }}/{{ item }}"
+            flat: true
+            validate_checksum: true
+          loop: [results.csv, metadata.json, goss.json, goss.yaml, evidence.tar.gz]
+
+        - name: Show CIS results and location
+          ansible.builtin.debug:
+            msg: "{{ scan.stdout_lines + ['Collected: ' + report_dir] }}"
+
+        - name: Process only current Goss failures with the pinned CIS engine
+          when: goss_action == 'remediate' and scan.rc != 2
+          become: false
+          block:
+            - name: "Remediation ({{ run_mode }}) with serial pre-checks and post-checks"
+              ansible.builtin.shell: >-
+                exec sudo -n env SSH_CONNECTION="$SSH_CONNECTION" python3 -B
+                {{ (work.path + '/remediate.py') | quote }} prepare
+                {{ '--apply' if goss_apply | bool else '' }}
+                {{ '--approve-forwarding' if approve_forwarding | bool else '' }}
+              register: prepared
+              changed_when: false
+
+            - name: Verify SSH, DNS, HTTP, database connectivity and mTLS before cancelling rollback
+              ansible.builtin.shell: >-
+                exec sudo -n env SSH_CONNECTION="$SSH_CONNECTION" python3 -B
+                {{ (work.path + '/remediate.py') | quote }} confirm
+              when: "'CONFIRM_FORWARDING' in prepared.stdout_lines"
+              vars:
+                ansible_ssh_args: "-o ControlMaster=no -o ControlPath=none -o BatchMode=yes"
+              register: confirmation
+              failed_when: false
+
+            - name: Gather final statuses and confirmation evidence
+              ansible.builtin.shell: >-
+                exec sudo -n env SSH_CONNECTION="$SSH_CONNECTION" python3 -B
+                {{ (work.path + '/remediate.py') | quote }} finish
+              register: outcome
+              changed_when: "'[FIXED]' in outcome.stdout"
+              failed_when: "'Remediation |' not in outcome.stdout"
+
+            - name: Retrieve remediation details
+              become: true
+              ansible.builtin.fetch:
+                src: "{{ work.path }}/{{ item }}"
+                dest: "{{ report_dir }}/{{ item }}"
+                flat: true
+                validate_checksum: true
+              loop: [remediation.csv, remediation.tar.gz]
+
+            - name: Show changes
+              ansible.builtin.debug:
+                msg: "{{ outcome.stdout_lines + ['Collected: ' + report_dir] }}"
+
+            - name: Reject unsuccessful or unconfirmed changes
+              ansible.builtin.fail:
+                msg: "Inspect remediation.tar.gz and check any rollback timer. {{ confirmation.stderr | default('') }}"
+              when: outcome.rc != 0 or (confirmation.rc | default(0)) != 0
+
+        - name: Compare the two Goss measurements on the calling machine
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv: [python3, -B, "{{ project }}/goss/compare.py", "{{ local_reports }}",
+                   --before, "{{ baseline }}", --after, "{{ work.path | basename }}"]
+          register: comparison
+          changed_when: false
+          when: goss_action == 'reaudit'
+
+        - name: Show before and after by CIS ID
+          ansible.builtin.debug:
+            msg: "{{ comparison.stdout_lines }}"
+          when: goss_action == 'reaudit'
+
+        - name: Signal measurement errors and optionally noncompliance
+          ansible.builtin.fail:
+            msg: "See {{ report_dir }}/results.csv. {{ scan.stdout_lines[-1] }}"
+          when: scan.rc == 2 or (scan.rc == 1 and goss_action != 'remediate' and (fail_on_findings | default(false) | bool))
+      always:
+        - name: Remove the generated target bundle
+          ansible.builtin.file:
+            path: "{{ work.path }}"
+            state: absent
+          when: work is defined and work.path is defined
+
+        - name: Remove the generated local archive
+          delegate_to: localhost
+          become: false
+          ansible.builtin.file:
+            path: "{{ build.path }}"
+            state: absent

@@ -1,0 +1,69 @@
+---
+# Kiem tra nen tang topo v3 (Controller, Logger, Victim) bang Ansible.
+- name: Verify v3 platform connectivity on all hosts
+  hosts: controller:victim:logger
+  gather_facts: true
+  tasks:
+    - name: Confirm SSH reachability and OS version
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} | {{ ansible_distribution }} {{ ansible_distribution_version }}
+          | IP={{ ansible_default_ipv4.address | default('unknown') }}
+
+- name: Verify Controller archive directory
+  hosts: controller
+  gather_facts: false
+  tasks:
+    - name: Ensure central reports directory exists
+      ansible.builtin.file:
+        path: /home/ubuntu/cis-reports
+        state: directory
+        mode: "0700"
+
+- name: Verify Logger mTLS rsyslog receiver
+  hosts: logger
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Check rsyslog service is active
+      ansible.builtin.command: systemctl is-active rsyslog
+      register: rsyslog_state
+      changed_when: false
+
+    - name: Check TCP 6514 is listening
+      ansible.builtin.shell: ss -Hltn 'sport = :6514'
+      register: tls_socket
+      changed_when: false
+      failed_when: tls_socket.stdout | trim == ""
+
+    - name: Report Logger status
+      ansible.builtin.debug:
+        msg: "rsyslog={{ rsyslog_state.stdout | trim }} | socket={{ tls_socket.stdout | trim }}"
+
+- name: Verify Victim application and security baseline services
+  hosts: victim
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Check Docker containers
+      ansible.builtin.command: docker ps --format "{{ '{{' }}.Names{{ '}}' }}:{{ '{{' }}.Status{{ '}}' }}"
+      register: docker_ps
+      changed_when: false
+
+    - name: Check Nginx loopback HTTP response
+      ansible.builtin.command: curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/
+      register: nginx_http
+      changed_when: false
+      failed_when: nginx_http.stdout not in ["200", "302"]
+
+    - name: Check UFW status
+      ansible.builtin.shell: ufw status verbose | sed -n '1,4p'
+      register: ufw_out
+      changed_when: false
+
+    - name: Report Victim platform status
+      ansible.builtin.debug:
+        msg:
+          containers: "{{ docker_ps.stdout_lines }}"
+          nginx_http: "{{ nginx_http.stdout }}"
+          ufw: "{{ ufw_out.stdout_lines }}"

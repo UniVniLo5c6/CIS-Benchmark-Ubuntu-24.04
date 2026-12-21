@@ -1,0 +1,148 @@
+---
+# Dieu phoi CIS Audit (Bash v3 engine) thong qua Ansible.
+# Vi du:
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/audit.yml
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/audit.yml -e rule=3.3.1.1
+- name: Package committed CIS Bash release on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    repo_root: "{{ playbook_dir }}/../.."
+    commit_ref: "HEAD"
+  tasks:
+    - name: Resolve target Git commit
+      ansible.builtin.command: git -C "{{ repo_root }}" rev-parse --verify "{{ commit_ref }}^{commit}"
+      register: git_rev
+      changed_when: false
+
+    - name: Create temporary packaging directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cis-ansible-pkg-
+      register: pkg_tmp
+
+    - name: Package release tarball via deployment/package-release.sh
+      ansible.builtin.command: >
+        bash "{{ repo_root }}/deployment/package-release.sh"
+        "{{ pkg_tmp.path }}" "{{ git_rev.stdout }}"
+      changed_when: false
+
+    - name: Share release facts with target hosts
+      ansible.builtin.set_fact:
+        cis_commit: "{{ git_rev.stdout }}"
+        cis_archive: "{{ pkg_tmp.path }}/cis-assessment-{{ git_rev.stdout }}.tar.gz"
+        cis_repo_root: "{{ repo_root | realpath }}"
+        cis_pkg_tmp: "{{ pkg_tmp.path }}"
+
+- name: Deploy release and execute Bash CIS audit on Victim hosts
+  hosts: victim
+  gather_facts: false
+  vars:
+    commit: "{{ hostvars['localhost']['cis_commit'] }}"
+    local_archive: "{{ hostvars['localhost']['cis_archive'] }}"
+    repo_root: "{{ hostvars['localhost']['cis_repo_root'] }}"
+    lab_env_src: "{{ repo_root }}/deployment/lab.env.v3.local"
+    remote_base: "/home/ubuntu/cis-assessment-releases/{{ commit }}"
+    rule: ""
+    member: ""
+  tasks:
+    - name: Ensure release directory exists on Victim
+      ansible.builtin.file:
+        path: "{{ remote_base }}"
+        state: directory
+        mode: "0700"
+
+    - name: Deploy and extract committed CIS Bash engine
+      ansible.builtin.unarchive:
+        src: "{{ local_archive }}"
+        dest: "{{ remote_base }}"
+        mode: "0700"
+
+    - name: Copy trusted lab.env to Victim
+      ansible.builtin.copy:
+        src: "{{ lab_env_src }}"
+        dest: "{{ remote_base }}/lab.env"
+        mode: "0600"
+
+    - name: Run Bash CIS audit (commands/audit.sh)
+      become: true
+      ansible.builtin.shell: |
+        set -u
+        args=(--reports-dir "{{ remote_base }}/reports")
+        {% if rule | length > 0 %}args+=(--rule "{{ rule }}"){% endif %}
+        {% if member | length > 0 %}args+=(--member "{{ member }}"){% endif %}
+        CIS_CONFIG="{{ remote_base }}/lab.env" bash "{{ remote_base }}/source/commands/audit.sh" "${args[@]}"
+      args:
+        executable: /bin/bash
+      register: audit_run
+      failed_when: audit_run.rc not in [0, 1, 3]
+      changed_when: false
+
+    - name: Extract Run ID from audit output
+      ansible.builtin.set_fact:
+        cis_run_dir: "{{ audit_run.stdout | regex_search('Run directory: (\\S+)', '\\1') | first }}"
+        cis_run_id: "{{ (audit_run.stdout | regex_search('Run directory: (\\S+)', '\\1') | first) | basename }}"
+
+    - name: Pack report directory on Victim
+      become: true
+      ansible.builtin.command: >
+        tar -czf "/tmp/cis-report-{{ cis_run_id }}.tar.gz"
+        -C "{{ remote_base }}/reports" "{{ cis_run_id }}"
+      changed_when: false
+
+    - name: Fetch report tarball to Local reports directory
+      become: true
+      ansible.builtin.fetch:
+        src: "/tmp/cis-report-{{ cis_run_id }}.tar.gz"
+        dest: "{{ repo_root }}/reports/{{ inventory_hostname }}/{{ cis_run_id }}/report.tar.gz"
+        flat: true
+
+    - name: Clean temporary tarball on Victim
+      become: true
+      ansible.builtin.file:
+        path: "/tmp/cis-report-{{ cis_run_id }}.tar.gz"
+        state: absent
+
+    - name: Extract and verify report integrity on Local
+      delegate_to: localhost
+      ansible.builtin.shell: |
+        set -euo pipefail
+        dir="{{ repo_root }}/reports/{{ inventory_hostname }}/{{ cis_run_id }}"
+        tar -xzf "$dir/report.tar.gz" -C "$dir"
+        python3 "{{ repo_root }}/commands/show.py" "$dir/{{ cis_run_id }}"
+      register: show_out
+      changed_when: false
+
+    - name: Display verified CIS audit summary
+      ansible.builtin.debug:
+        msg: "{{ show_out.stdout_lines }}"
+
+- name: Archive fetched report to Controller and clean local temp package
+  hosts: controller
+  gather_facts: false
+  vars:
+    repo_root: "{{ hostvars['localhost']['cis_repo_root'] }}"
+  tasks:
+    - name: Ensure Controller report directories exist
+      ansible.builtin.file:
+        path: "/home/ubuntu/cis-reports/{{ item }}/{{ hostvars[item]['cis_run_id'] }}"
+        state: directory
+        mode: "0700"
+      loop: "{{ groups['victim'] }}"
+      when: hostvars[item]['cis_run_id'] is defined
+
+    - name: Copy report archive to Controller
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/reports/{{ item }}/{{ hostvars[item]['cis_run_id'] }}/report.tar.gz"
+        dest: "/home/ubuntu/cis-reports/{{ item }}/{{ hostvars[item]['cis_run_id'] }}/report.tar.gz"
+        mode: "0600"
+      loop: "{{ groups['victim'] }}"
+      when: hostvars[item]['cis_run_id'] is defined
+
+    - name: Remove temporary local packaging directory
+      delegate_to: localhost
+      run_once: true
+      ansible.builtin.file:
+        path: "{{ hostvars['localhost']['cis_pkg_tmp'] }}"
+        state: absent
