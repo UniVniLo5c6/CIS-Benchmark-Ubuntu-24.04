@@ -1,0 +1,132 @@
+---
+- name: Evaluate pinned CIS Bash checks through OpenSCAP SCE
+  hosts: victim
+  gather_facts: false
+  become: true
+  vars:
+    repo_root: "{{ (playbook_dir + '/../..') | realpath }}"
+    source_sha: "161e9acc3b07fd4d358d8af9f2a6a734d2a3789f"
+    oscap_action: audit
+    member: ""
+    rule: ""
+    local_reports: "{{ repo_root }}/reports/openscap/{{ inventory_hostname }}"
+    report_dir: "{{ local_reports }}/{{ work.path | basename }}"
+  tasks:
+    - name: Validate selection and audit-only action
+      ansible.builtin.assert:
+        that:
+          - not ansible_check_mode
+          - oscap_action in ['audit', 'reaudit']
+          - member in ['', 'member1', 'member2', 'member3', 'member4']
+          - rule == '' or rule is match('^[0-9]+(\\.[0-9]+)+$')
+          - not (rule and member)
+          - source_sha is match('^[0-9a-f]{40}$')
+        fail_msg: "Select audit or reaudit and at most one of rule or member."
+
+    - name: Require an installed OpenSCAP scanner on Victim
+      ansible.builtin.command: oscap --version
+      register: scanner
+      changed_when: false
+
+    - name: Create private staging directory on controller
+      delegate_to: localhost
+      become: false
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cis-scap-build-
+      register: build
+
+    - name: Scan and collect results
+      block:
+        - name: Package the reviewed audit definitions
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv: [git, -C, "{{ repo_root }}", archive, --format=tar.gz,
+                   "--output={{ build.path }}/audit.tar.gz", "{{ source_sha }}",
+                   audit, cis-original/audit, expected, lib, defaults, reference]
+          changed_when: false
+
+        - name: Create private work directory on Victim
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: cis-scap-
+          register: work
+
+        - name: Deploy reviewed audit definitions
+          ansible.builtin.unarchive:
+            src: "{{ build.path }}/audit.tar.gz"
+            dest: "{{ work.path }}"
+
+        - name: Provide Victim-specific settings
+          ansible.builtin.copy:
+            src: "{{ lab_env_src | default(repo_root + '/deployment/lab.env.v3.local') }}"
+            dest: "{{ work.path }}/defaults/lab.env"
+            mode: "0600"
+          no_log: true
+
+        - name: Generate XCCDF and SCE audit checks
+          ansible.builtin.script:
+            cmd: "{{ repo_root }}/openscap/generate_sce.py {{ work.path }}"
+            executable: python3
+          changed_when: false
+
+        - name: Evaluate the selected CIS checks
+          ansible.builtin.command:
+            chdir: "{{ work.path }}"
+            argv: "{{ ['oscap', 'xccdf', 'eval', '--profile', 'xccdf_org.cis.ubuntu2404_profile_' + (member if member else 'all')] + (['--rule', 'xccdf_org.cis.ubuntu2404_rule_' + (rule | replace('.', '_'))] if rule else []) + ['--results', work.path + '/results.xml', '--report', work.path + '/report.html', work.path + '/cis-xccdf.xml'] }}"
+          environment:
+            CIS_CONFIG: "{{ work.path }}/defaults/lab.env"
+          register: scan
+          changed_when: false
+          failed_when: scan.rc not in [0, 2]
+
+        - name: Create private report directory on controller
+          delegate_to: localhost
+          become: false
+          ansible.builtin.file:
+            path: "{{ report_dir }}"
+            state: directory
+            mode: "0700"
+
+        - name: Fetch XML and HTML reports
+          ansible.builtin.fetch:
+            src: "{{ work.path }}/{{ item }}"
+            dest: "{{ report_dir }}/{{ item }}"
+            flat: true
+            validate_checksum: true
+          loop: [results.xml, report.html]
+
+        - name: Save run metadata
+          delegate_to: localhost
+          become: false
+          ansible.builtin.copy:
+            dest: "{{ report_dir }}/metadata.json"
+            mode: "0600"
+            content: "{{ {'run_id': work.path | basename, 'host': inventory_hostname, 'action': oscap_action, 'source_sha': source_sha, 'member': member, 'rule': rule} | to_nice_json }}"
+
+        - name: Summarize results
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv: [python3, -B, "{{ repo_root }}/openscap/show.py", "{{ local_reports }}", "{{ work.path | basename }}"]
+          register: summary
+          changed_when: false
+
+        - name: Display results
+          ansible.builtin.debug:
+            msg: "{{ summary.stdout_lines + ['Collected: ' + report_dir] }}"
+      always:
+        - name: Remove temporary Victim directory
+          ansible.builtin.file:
+            path: "{{ work.path }}"
+            state: absent
+          when: work is defined and work.path is defined
+
+        - name: Remove temporary controller directory
+          delegate_to: localhost
+          become: false
+          ansible.builtin.file:
+            path: "{{ build.path }}"
+            state: absent
+          when: build is defined and build.path is defined

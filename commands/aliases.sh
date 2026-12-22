@@ -107,7 +107,6 @@ _cis_goss_cycle() {
     while (( $# )); do
         case "$1" in
             --apply) args+=(-e goss_apply=true) ;;
-            --approve-forwarding) args+=(-e approve_forwarding=true) ;;
             --rule|--member|--baseline)
                 [[ $# -ge 2 && $2 =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Missing or invalid value for $1" >&2; return 2; }
                 args+=(-e "${1#--}=$2")
@@ -132,3 +131,41 @@ cis-goss-source() {
 cis-goss-generate() {
     python3 -B "$CIS_ALIAS_ROOT/goss/generate.py" "$@"
 }
+
+cis-goss-show() {
+    python3 -B "$CIS_ALIAS_ROOT/goss/show.py" "$CIS_ALIAS_ROOT/reports/goss/$CIS_ALIAS_HOST" "$@"
+}
+
+cis-SCAP() (
+    cd "$CIS_ALIAS_ROOT" || exit 2
+    local playbook="$HOME/.venvs/ansible/bin/ansible-playbook"
+    if [[ ! -x $playbook ]]; then
+        playbook=$(command -v ansible-playbook) || {
+            echo "Khong tim thay ansible-playbook." >&2
+            exit 2
+        }
+    fi
+    ANSIBLE_CONFIG="$PWD/ansible.cfg" "$playbook" ansible/playbooks/openscap.yml "$@"
+)
+
+_cis_scap_cycle() {
+    local action=$1
+    shift
+    local -a args=(--limit "$CIS_ALIAS_HOST")
+    while (( $# )); do
+        case "$1" in
+            --rule|--member)
+                [[ $# -ge 2 && $2 =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Missing or invalid value for $1" >&2; return 2; }
+                args+=(-e "${1#--}=$2")
+                shift ;;
+            *) args+=("$1") ;;
+        esac
+        shift
+    done
+    cis-SCAP "${args[@]}" -e "oscap_action=$action"
+}
+
+cis-SCAP-audit()     { _cis_scap_cycle audit "$@"; }
+cis-SCAP-reaudit()   { _cis_scap_cycle reaudit "$@"; }
+cis-SCAP-show()      { python3 -B "$CIS_ALIAS_ROOT/openscap/show.py" "$CIS_ALIAS_ROOT/reports/openscap/$CIS_ALIAS_HOST" "$@"; }
+cis-SCAP-compare()   { python3 -B "$CIS_ALIAS_ROOT/openscap/compare.py" "$CIS_ALIAS_ROOT/reports/openscap/$CIS_ALIAS_HOST" "$@"; }
