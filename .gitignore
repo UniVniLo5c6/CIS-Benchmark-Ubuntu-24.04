@@ -110,3 +110,10 @@ cis-log-pki*/
 # Development-only source and archived scripts
 /roles/member*/archive/
 /scripts/cis_test_commands.sh
+
+# Local v3 lab files retained in this checkout across tool branches
+/ansible/inventory/v3.ini
+/defaults/lab.env
+/deployment/*.local
+/deployment/known_hosts.local
+/goss/goss
