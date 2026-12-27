@@ -43,3 +43,16 @@
               else 'FAILED' }}]
           1.2.1.2 Ensure weak dependencies are configured |
           {{ cis_rule_actual }}
+
+- name: Record remediation result for CIS 1.2.1.2
+  ansible.builtin.set_fact:
+    cis_remediation_results: >-
+      {{ cis_remediation_results + [{
+        'id': '1.2.1.2', 'name': 'Ensure weak dependencies are configured',
+        'member': cis_member, 'before': cis_initial_status, 'after': cis_rule_status,
+        'status': 'SKIP' if cis_initial_status == 'PASS'
+                  else 'ERROR' if cis_initial_status == 'ERROR'
+                       or (cis_fix_result.rc | default(-1)) != 0
+                       or cis_rule_status == 'ERROR'
+                  else 'FIXED' if cis_rule_status == 'PASS' else 'FAILED'
+      }] }}

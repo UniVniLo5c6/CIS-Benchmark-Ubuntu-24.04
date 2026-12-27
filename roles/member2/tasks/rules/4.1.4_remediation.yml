@@ -51,6 +51,8 @@
         else 'FAILED'
       }}
 
+    cis_remediation_before: "{{ rule_4_1_4_initial_status }}"
+    cis_remediation_after: "{{ rule_4_1_4_status }}"
     cis_remediation_details: >-
       | Initial={{ rule_4_1_4_initial_status }}
       | Final={{ rule_4_1_4_status }}

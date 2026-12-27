@@ -1,0 +1,21 @@
+---
+- name: Persist remediation and set workflow flag
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ playbook_dir }}/../scripts/cis_workflow.py"
+      - remediate
+      - --root
+      - "{{ playbook_dir }}/../reports/workflow"
+    stdin: >-
+      {{ {'host': inventory_hostname,
+          'members': cis_members,
+          'results': cis_remediation_results} | to_json }}
+  delegate_to: localhost
+  become: false
+  register: cis_workflow_report
+  changed_when: true
+
+- name: Display CIS workflow outcome
+  ansible.builtin.debug:
+    msg: "{{ cis_workflow_report.stdout_lines }}"

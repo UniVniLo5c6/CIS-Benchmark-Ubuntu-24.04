@@ -20,20 +20,20 @@
     file: 1.1.1.1_check.yml
   when: cramfs_initial_status == 'FAIL'
 
-- name: Display CIS remediation result
-  ansible.builtin.debug:
-    msg: >-
-      {{
-        '[SKIP]'
-        if cramfs_initial_status == 'PASS'
-        else '[ERROR]'
-        if (
-          cramfs_initial_status == 'ERROR'
-          or cramfs_fix.rc | default(-1) != 0
-          or cramfs_status == 'ERROR'
-        )
-        else '[FIXED]'
-        if cramfs_status == 'PASS'
-        else '[FAILED]'
-      }}
-      1.1.1.1 Ensure cramfs kernel module is not available
+- name: Record remediation result for CIS 1.1.1.1
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report_remediation
+  vars:
+    cis_remediation_rule_id: "1.1.1.1"
+    cis_remediation_rule_name: "CIS 1.1.1.1"
+    cis_remediation_status: >-
+      {{ 'SKIP' if cramfs_initial_status == 'PASS'
+         else 'ERROR' if cramfs_initial_status == 'ERROR' or cramfs_status == 'ERROR'
+              or (cramfs_fix.rc | default(-1)) != 0
+         else 'FIXED' if cramfs_status == 'PASS' else 'FAILED' }}
+    cis_remediation_before: "{{ cramfs_initial_status }}"
+    cis_remediation_after: "{{ cramfs_status }}"
+    cis_remediation_details: >-
+      | Initial={{ cramfs_initial_status }} | Final={{ cramfs_status }}
+      | RC={{ cramfs_fix.rc | default('N/A') }}

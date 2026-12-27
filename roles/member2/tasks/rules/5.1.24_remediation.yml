@@ -64,31 +64,20 @@
     - rule_5_1_24_fix.rc | default(-1) == 0
     - rule_5_1_24_status == 'PASS'
 
-- name: Display CIS remediation result
-  ansible.builtin.debug:
-    msg: >-
-      {{
-        '[SKIP]'
-        if rule_5_1_24_initial_status == 'PASS'
-        else '[ERROR]'
-        if (
-          rule_5_1_24_initial_status == 'ERROR'
-          or rule_5_1_24_fix.rc | default(-1) != 0
-          or (
-              rule_5_1_24_status == 'PASS'
-              and rule_5_1_24_confirm.rc | default(-1) != 0
-             )
-          or rule_5_1_24_status == 'ERROR'
-        )
-        else '[FIXED]'
-        if rule_5_1_24_status == 'PASS'
-        else '[FAILED]'
-      }}
-      5.1.24 Ensure sshd ListenAddress is configured
-      | Initial={{ rule_5_1_24_initial_status }}
-      | Final={{ rule_5_1_24_status }}
+- name: Record remediation result for CIS 5.1.24
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report_remediation
+  vars:
+    cis_remediation_rule_id: "5.1.24"
+    cis_remediation_rule_name: "CIS 5.1.24"
+    cis_remediation_status: >-
+      {{ 'SKIP' if rule_5_1_24_initial_status == 'PASS'
+         else 'ERROR' if rule_5_1_24_initial_status == 'ERROR' or rule_5_1_24_status == 'ERROR'
+              or (rule_5_1_24_fix.rc | default(-1)) != 0 or (rule_5_1_24_status == 'PASS' and (rule_5_1_24_confirm.rc | default(-1)) != 0)
+         else 'FIXED' if rule_5_1_24_status == 'PASS' else 'FAILED' }}
+    cis_remediation_before: "{{ rule_5_1_24_initial_status }}"
+    cis_remediation_after: "{{ rule_5_1_24_status }}"
+    cis_remediation_details: >-
+      | Initial={{ rule_5_1_24_initial_status }} | Final={{ rule_5_1_24_status }}
       | RC={{ rule_5_1_24_fix.rc | default('N/A') }}
-      | SSH_CONFIRM_RC={{ rule_5_1_24_confirm.rc | default('N/A') }}
-      | SSH_CONFIRM_STDERR={{ rule_5_1_24_confirm.stderr | default('N/A') }}
-      | STDOUT={{ rule_5_1_24_fix.stdout | default('N/A') }}
-      | STDERR={{ rule_5_1_24_fix.stderr | default('N/A') }}

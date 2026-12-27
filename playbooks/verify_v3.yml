@@ -1,0 +1,47 @@
+---
+- name: Verify application on Victim-v3
+  hosts: victim
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Verify Docker and rsyslog services
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop: [docker, rsyslog]
+      changed_when: false
+    - name: Inspect application containers
+      ansible.builtin.command:
+        argv: [docker, inspect, "{{ item }}", --format, "{{ '{{.State.Running}}' }}"]
+      loop: [cis-nginx-v3, cis-wordpress-v3, cis-mariadb-v3]
+      register: v3_containers
+      changed_when: false
+      failed_when: v3_containers.rc != 0 or v3_containers.stdout | trim != 'true'
+    - name: Check HTTP response and application redirect
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/
+        status_code: [200, 301, 302, 303, 307, 308]
+        follow_redirects: none
+        use_proxy: false
+      register: v3_http
+    - name: Check WordPress to MariaDB TCP connectivity
+      ansible.builtin.command:
+        argv: [docker, exec, cis-wordpress-v3, php, -r, "$s=@fsockopen('cis-mariadb-v3',3306,$e,$m,5); exit($s ? 0 : 1);"]
+      changed_when: false
+    - name: Show HTTP result
+      ansible.builtin.debug:
+        msg: "HTTP {{ v3_http.status }}; Location={{ v3_http.location | default('none') }}"
+
+- name: Verify Logger-v3
+  hosts: logger
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Verify rsyslog service
+      ansible.builtin.command: systemctl is-active rsyslog
+      changed_when: false
+    - name: Verify TLS listener
+      ansible.builtin.wait_for:
+        host: 172.31.98.74
+        port: 6514
+        timeout: 5
+      delegate_to: cis-victim-v3
+      become: false

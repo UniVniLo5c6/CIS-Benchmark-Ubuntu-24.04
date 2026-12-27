@@ -1,0 +1,19 @@
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_ssh_common_args: '-F deployment/ssh_config.v3.local -o BatchMode=yes'
+  children:
+    controller:
+      hosts:
+        cis-controller-v3:
+    victim:
+      hosts:
+        cis-victim-v3:
+          private_ip: 172.31.97.46
+          member2_sshd_listen_address: 172.31.97.46
+          member4_tls_target: 172.31.98.74
+          member4_tls_peer: cis-logger-v3
+    logger:
+      hosts:
+        cis-logger-v3:

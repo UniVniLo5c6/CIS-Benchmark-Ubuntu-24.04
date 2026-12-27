@@ -18,7 +18,9 @@
           'id': cis_remediation_rule_id,
           'name': cis_remediation_rule_name,
           'member': cis_member,
-          'status': cis_remediation_status
+          'status': cis_remediation_status,
+          'before': cis_remediation_before | default('UNKNOWN'),
+          'after': cis_remediation_after | default('UNKNOWN')
         }]
       }}
 

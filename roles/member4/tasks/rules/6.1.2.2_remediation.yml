@@ -32,16 +32,21 @@
       ansible.builtin.include_tasks:
         file: 6.1.2.2_check.yml
 
-    - name: Display CIS remediation result
-      ansible.builtin.debug:
-        msg: >-
-          [{{ 'ERROR'
-              if cis_fix_result.rc | default(-1) != 0
-              or cis_rule_status == 'ERROR'
-              else 'FIXED'
-              if cis_rule_status == 'PASS'
-              else 'FAILED' }}]
-          6.1.2.2 Ensure rsyslog service is enabled and active |
-          {{ cis_rule_actual }} |
-          {{ cis_fix_result.stdout | default('') | trim }}
-          {{ cis_fix_result.stderr | default('') | trim }}
+    
+- name: Record remediation result for CIS 6.1.2.2
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: report_remediation
+  vars:
+    cis_remediation_rule_id: "6.1.2.2"
+    cis_remediation_rule_name: "CIS 6.1.2.2"
+    cis_remediation_status: >-
+      {{ 'SKIP' if cis_initial_status == 'PASS'
+         else 'ERROR' if cis_initial_status == 'ERROR' or cis_rule_status == 'ERROR'
+              or (cis_fix_result.rc | default(-1)) != 0
+         else 'FIXED' if cis_rule_status == 'PASS' else 'FAILED' }}
+    cis_remediation_before: "{{ cis_initial_status }}"
+    cis_remediation_after: "{{ cis_rule_status }}"
+    cis_remediation_details: >-
+      | Initial={{ cis_initial_status }} | Final={{ cis_rule_status }}
+      | RC={{ cis_fix_result.rc | default('N/A') }}

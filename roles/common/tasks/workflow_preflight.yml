@@ -1,0 +1,15 @@
+---
+- name: Validate CIS workflow transition
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ playbook_dir }}/../scripts/cis_workflow.py"
+      - "{{ cis_action }}"
+      - --root
+      - "{{ playbook_dir }}/../reports/workflow"
+      - --check
+      - --host
+      - "{{ inventory_hostname }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
