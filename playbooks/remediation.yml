@@ -5,6 +5,7 @@
   become: true
 
   vars:
+    cis_action: remediate
     cis_members:
       - member1
       - member2
@@ -16,6 +17,11 @@
       ansible.builtin.include_role:
         name: common
         tasks_from: validate_members
+
+    - name: Check remediation workflow state
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: workflow_preflight
 
   tasks:
     - name: Initialize remediation report
@@ -35,3 +41,13 @@
         }}
       loop_control:
         loop_var: cis_member
+
+    - name: Execute custom CIS remediations
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: custom_remediation
+
+    - name: Record remediation completion
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: workflow_remediation

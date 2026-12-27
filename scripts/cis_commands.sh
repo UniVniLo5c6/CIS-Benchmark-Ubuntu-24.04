@@ -1,55 +1,43 @@
 #!/usr/bin/env bash
 CIS_PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CIS_VENV="${CIS_VENV:-$HOME/.venvs/ansible}"
+
 # CIS operations must run on Controller.
 cis_run() {
-    echo "[ERROR] CIS operations must run on Controller."
-    echo "[INFO] Run cis-connect first."
+    echo "[CIS | Local] [ERROR] CIS operations must run on Controller."
+    echo "[CIS | Local] [INFO] Run 'cis-connect' first."
     return 1
 }
 
-cis-audit() {
-    cis_run
-}
-
-cis-remediate() {
-    cis_run
-}
-
-cis-reaudit() {
-    cis_run
-}
+cis-audit() { cis_run; }
+cis-remediate() { cis_run; }
+cis-reaudit() { cis_run; }
+cis-verify() { cis_run; }
+cis-status() { cis_run; }
+cis-resetWKFL() { cis_run; }
 
 cis-ssh() {
-    cis_run
+    echo "[CIS | Local] [ERROR] 'cis-ssh' (Controller -> Victim) must run on Controller."
+    echo "[CIS | Local] [INFO] Run 'cis-connect' first, then run 'cis-ssh' on Controller."
+    return 1
 }
 
 cis-refresh() {
-    local project="$CIS_PROJECT_DIR"
-    local venv="$CIS_VENV"
-
-    cd "$project" || return 1
-    source "$venv/bin/activate" || return 1
-
-    echo "[1/3] Checking AWS Credentials..."
-    aws sts get-caller-identity > /dev/null || return 1
-
-    echo "[2/3] Updating network information..."
-    source "$project/scripts/network_info.sh" || return 1
-
-    echo "[3/3] Updating Security Group..."
-    ansible-playbook playbooks/update_security_group.yml || return 1
-
-    echo "[SUCCESS] AWS environment is ready."
-    echo "[INFO] Run cis-connect to access Controller."
+    echo "[CIS | Local] Refreshing Controller-v3 SSH ingress..."
+    bash "$CIS_PROJECT_DIR/scripts/cis_refresh_v3.sh" "$@"
 }
 
 cis-connect() {
-    if [[ -z "${CONTROLLER_PUBLIC_IP:-}" ]]; then
-        echo "[ERROR] Please run cis-refresh first."
+    local config="$CIS_PROJECT_DIR/deployment/ssh_config.v3.local"
+    if [[ ! -f "$config" ]]; then
+        echo "[CIS | Local] [ERROR] V3 SSH config not found: $config"
         return 1
     fi
+    echo "[CIS | Local] Connecting to cis-controller-v3..."
+    ssh -F "$config" cis-controller-v3 "$@"
+}
 
-    ssh -i "$HOME/.ssh/cis-benchmark.pem" \
-        ubuntu@"$CONTROLLER_PUBLIC_IP"
+cis-web() {
+    echo "[CIS | Local] Starting local CIS control web UI..."
+    python3 "$CIS_PROJECT_DIR/scripts/control_web.py" "$@"
 }

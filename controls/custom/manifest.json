@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "controls": [
+    {
+      "id": "1.5.12",
+      "member": "member1",
+      "type": "Automated",
+      "title": "Ensure systemd-coredump Storage is configured",
+      "profiles": [
+        "Level 1 - Server"
+      ],
+      "expected_summary": "Bước 1: Find output: include(' \"Storage\" is set to: \"none\" ') AND include('in: \"/etc/systemd/coredump.conf.d/60-coredump.conf\" ') [allowed_rc=[0, 1]]",
+      "remediation_enabled": true,
+      "risk": "high",
+      "requires_approval": true
+    },
+    {
+      "id": "1.6.8",
+      "member": "member1",
+      "type": "Automated",
+      "title": "Ensure access to /etc/issue.net is configured",
+      "profiles": [
+        "Level 1 - Server"
+      ],
+      "expected_summary": "Bước 1: Find output: mode <= 0644 & uid=0, gid=0 [allowed_rc=[0, 1]]",
+      "remediation_enabled": true,
+      "risk": "low",
+      "requires_approval": false
+    },
+    {
+      "id": "2.1.18",
+      "member": "member1",
+      "type": "Automated",
+      "title": "Ensure snmp services are not in use",
+      "profiles": [
+        "Level 1 - Server"
+      ],
+      "expected_summary": "Bước 1: Nothing should be returned [stdout rỗng, allowed_rc=[0, 1]] | Bước 2: Nothing should be returned [stdout rỗng, allowed_rc=[0, 1]]",
+      "remediation_enabled": true,
+      "risk": "high",
+      "requires_approval": true
+    },
+    {
+      "id": "3.3.1.8",
+      "member": "member1",
+      "type": "Automated",
+      "title": "Ensure net.ipv4.conf.all.accept_redirects is configured",
+      "profiles": [
+        "Level 1 - Server"
+      ],
+      "expected_summary": "Bước 1: Find output: include('net.ipv4.conf.all.accept_redirects = 0') [allowed_rc=[0, 1]] | Bước 2: Find output: include('\"net.ipv4.conf.all.accept_redirects = 0\" is set in: \"/etc/sysctl.d/60-ipv4_sysctl.conf\"') [allowed_rc=[0, 1]]",
+      "remediation_enabled": true,
+      "risk": "high",
+      "requires_approval": true
+    },
+    {
+      "id": "5.4.1.3",
+      "member": "member1",
+      "type": "Automated",
+      "title": "Ensure password expiration warning days is configured",
+      "profiles": [
+        "Level 1 - Server"
+      ],
+      "expected_summary": "Bước 1: Find output: số trong [7, +∞] [allowed_rc=[0, 1]] | Bước 2: Nothing should be returned [stdout rỗng, allowed_rc=[0, 1]]",
+      "remediation_enabled": true,
+      "risk": "high",
+      "requires_approval": true
+    }
+  ]
+}

@@ -1,3 +1,48 @@
 ---
-- name: Re-audit CIS Benchmark
-  ansible.builtin.import_playbook: audit.yml
+- name: CIS Benchmark Re-audit
+  hosts: victim
+  gather_facts: true
+  become: true
+
+  vars:
+    cis_action: reaudit
+    cis_members:
+      - member1
+      - member2
+      - member3
+      - member4
+
+  pre_tasks:
+    - name: Validate member selection
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: validate_members
+
+    - name: Check re-audit workflow state
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: workflow_preflight
+
+  tasks:
+    - name: Initialize fresh re-audit report
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: init
+
+    - name: Execute member re-audit
+      ansible.builtin.include_role:
+        name: "{{ cis_member }}"
+        tasks_from: audit
+      loop: "{{ cis_members }}"
+      loop_control:
+        loop_var: cis_member
+
+    - name: Execute custom CIS re-audits
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: custom_audit
+
+    - name: Compare re-audit with baseline
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: summary

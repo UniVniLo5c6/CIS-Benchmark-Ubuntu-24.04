@@ -34,6 +34,7 @@
           - roles/setup_pki_client
           - roles/setup_logging
           - playbooks/verify_application.yml
+          - playbooks/verify_v3.yml
           - playbooks/setup_logging.yml
           - playbooks/setup_pki.yml
           - playbooks/setup_application.yml
@@ -42,7 +43,11 @@
           - playbooks/remediation.yml
           - playbooks/re_audit.yml
           - callback_plugins/cis_report.py
+          - lib/custom_controls.py
+          - controls/custom
           - scripts/init_manual_results.py
+          - scripts/cis_workflow.py
+          - scripts/run_custom_control.py
           - scripts/cis_controller_commands.sh
       delegate_to: localhost
       become: false

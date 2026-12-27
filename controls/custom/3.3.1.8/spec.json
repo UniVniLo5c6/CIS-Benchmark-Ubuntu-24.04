@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "id": "3.3.1.8",
+  "member": "member1",
+  "type": "Automated",
+  "title": "Ensure net.ipv4.conf.all.accept_redirects is configured",
+  "profiles": [
+    "Level 1 - Server"
+  ],
+  "benchmark_version": "2.0.0",
+  "description": "",
+  "expected_summary": "Bước 1: Find output: include('net.ipv4.conf.all.accept_redirects = 0') [allowed_rc=[0, 1]] | Bước 2: Find output: include('\"net.ipv4.conf.all.accept_redirects = 0\" is set in: \"/etc/sysctl.d/60-ipv4_sysctl.conf\"') [allowed_rc=[0, 1]]",
+  "manual_criteria": "",
+  "audit": {
+    "steps": [
+      {
+        "file": "01-audit.sh",
+        "sha256": "5224cf2f38e74b1b268f623d3d3cf304ab8718c5ff4dc7ff63a07fbc477f8c49",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "find_output",
+          "combinator": "all",
+          "rules": [
+            {
+              "op": "include",
+              "value": "net.ipv4.conf.all.accept_redirects = 0",
+              "normalization": "collapse"
+            }
+          ]
+        }
+      },
+      {
+        "file": "02-audit.sh",
+        "sha256": "f32b0484c52353913442513468d5d85f4f9a6ec722d58f53e8cfa0a0f8e50112",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "find_output",
+          "combinator": "all",
+          "rules": [
+            {
+              "op": "include",
+              "value": "\"net.ipv4.conf.all.accept_redirects = 0\" is set in: \"/etc/sysctl.d/60-ipv4_sysctl.conf\"",
+              "normalization": "collapse"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "remediation": {
+    "enabled": true,
+    "risk": "high",
+    "requires_approval": true,
+    "steps": [
+      {
+        "file": "01-remediate.sh",
+        "sha256": "b56bde178521891dd739fa655881666ab86d289500352ea61ebd9146b432cbff",
+        "timeout": 120,
+        "allowed_rc": [
+          0,
+          1
+        ],
+        "non_interactive": true
+      },
+      {
+        "file": "02-remediate.sh",
+        "sha256": "3274cfd5836cb2279a363a45b4f2c3674ca4a12c08cd0242a74cbb10f8821626",
+        "timeout": 120,
+        "allowed_rc": [
+          0
+        ],
+        "non_interactive": true
+      },
+      {
+        "file": "03-remediate.sh",
+        "sha256": "eac49fc189ed4b0316acc63164828216557eea5398e66d4516875849b539e9e2",
+        "timeout": 120,
+        "allowed_rc": [
+          0
+        ],
+        "non_interactive": true
+      }
+    ],
+    "rollback_notes": ""
+  }
+}

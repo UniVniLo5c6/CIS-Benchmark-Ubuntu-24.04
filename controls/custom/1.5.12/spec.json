@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "1.5.12",
+  "member": "member1",
+  "type": "Automated",
+  "title": "Ensure systemd-coredump Storage is configured",
+  "profiles": [
+    "Level 1 - Server"
+  ],
+  "benchmark_version": "2.0.0",
+  "description": "",
+  "expected_summary": "Bước 1: Find output: include(' \"Storage\" is set to: \"none\" ') AND include('in: \"/etc/systemd/coredump.conf.d/60-coredump.conf\" ') [allowed_rc=[0, 1]]",
+  "manual_criteria": "",
+  "audit": {
+    "steps": [
+      {
+        "file": "01-audit.sh",
+        "sha256": "18cf7314270d1706c35b19818c7b5d362228098d0eeeb682e4c28770da50de32",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "find_output",
+          "combinator": "all",
+          "rules": [
+            {
+              "op": "include",
+              "value": " \"Storage\" is set to: \"none\" ",
+              "normalization": "trim"
+            },
+            {
+              "op": "include",
+              "value": "in: \"/etc/systemd/coredump.conf.d/60-coredump.conf\" ",
+              "normalization": "trim"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "remediation": {
+    "enabled": true,
+    "risk": "high",
+    "requires_approval": true,
+    "steps": [
+      {
+        "file": "01-remediate.sh",
+        "sha256": "5f625d67859bd78cf063b3a2013c5232b9532cf63a4d73a33fffaa218a078176",
+        "timeout": 120,
+        "non_interactive": true
+      },
+      {
+        "file": "02-remediate.sh",
+        "sha256": "d9be31ece1e1ab2b664d524f1988ad7af52939a5d9b9ae5f8733e955c82a4421",
+        "timeout": 120,
+        "non_interactive": true
+      },
+      {
+        "file": "03-remediate.sh",
+        "sha256": "6e58b3fef07961d500fca568fa3995a6fa6fe25492769b91ec1d594d0bfc4a83",
+        "timeout": 120,
+        "non_interactive": true
+      }
+    ],
+    "rollback_notes": ""
+  }
+}

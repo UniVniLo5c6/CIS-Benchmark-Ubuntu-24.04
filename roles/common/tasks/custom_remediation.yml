@@ -1,0 +1,124 @@
+---
+- name: Check custom controls manifest for remediation
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../controls/custom/manifest.json"
+  delegate_to: localhost
+  become: false
+  register: cis_custom_manifest_stat
+
+- name: Load custom controls for remediation
+  ansible.builtin.set_fact:
+    cis_custom_rem_controls: >-
+      {{
+        (
+          (lookup('file', playbook_dir ~ '/../controls/custom/manifest.json') | from_json).controls
+          if cis_custom_manifest_stat.stat.exists
+          else []
+        )
+        | selectattr('member', 'in', cis_members)
+        | selectattr('type', 'equalto', 'Automated')
+        | list
+      }}
+
+- name: Filter custom remediation by specific cis_rule when set
+  ansible.builtin.set_fact:
+    cis_custom_rem_controls: >-
+      {{
+        cis_custom_rem_controls
+        if (cis_rule | default('all') | string) == 'all'
+        else (cis_custom_rem_controls | selectattr('id', 'equalto', cis_rule | string) | list)
+      }}
+
+- name: Execute custom CIS remediations on target
+  when: (cis_custom_rem_controls | length) > 0
+  block:
+    - name: Create temporary remediation runner directory on target
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cis-custom-rem-
+      register: cis_custom_rem_tmpdir
+
+    - name: Ensure remediation runner subdirectories exist on target
+      ansible.builtin.file:
+        path: "{{ cis_custom_rem_tmpdir.path }}/{{ item }}"
+        state: directory
+        mode: '0700'
+      loop:
+        - lib
+        - scripts
+        - controls/custom
+
+    - name: Stage custom remediation runner files on target
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.src }}"
+        dest: "{{ cis_custom_rem_tmpdir.path }}/{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: 'lib/custom_controls.py', dest: 'lib/custom_controls.py', mode: '0644' }
+        - { src: 'scripts/run_custom_control.py', dest: 'scripts/run_custom_control.py', mode: '0755' }
+
+    - name: Stage selected custom control bundles for remediation
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../controls/custom/{{ item.id }}/"
+        dest: "{{ cis_custom_rem_tmpdir.path }}/controls/custom/{{ item.id }}/"
+        mode: preserve
+      loop: "{{ cis_custom_rem_controls }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Run custom CIS remediation scripts
+      ansible.builtin.command:
+        argv: >-
+          {{
+            [
+              'python3',
+              cis_custom_rem_tmpdir.path ~ '/scripts/run_custom_control.py',
+              'remediate',
+              '--control-dir',
+              cis_custom_rem_tmpdir.path ~ '/controls/custom/' ~ item.id
+            ]
+            + (['--approve-high-risk'] if (cis_approve_custom_high_risk | default(false) | bool) else [])
+          }}
+      register: cis_custom_rem_runs
+      changed_when: false
+      failed_when: false
+      loop: "{{ cis_custom_rem_controls }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Record custom remediation results
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: report_remediation
+      vars:
+        cis_member: "{{ custom_run.item.member }}"
+        cis_custom_rem_parsed: >-
+          {{
+            (custom_run.stdout | from_json)
+            if (custom_run.rc == 0 and (custom_run.stdout | trim).startswith('{'))
+            else {
+              'id': custom_run.item.id,
+              'name': custom_run.item.title,
+              'status': 'ERROR',
+              'before': 'UNKNOWN',
+              'after': 'UNKNOWN',
+              'details': '| Runner error: ' ~ (custom_run.stderr | default('unknown error') | trim)
+            }
+          }}
+        cis_remediation_rule_id: "{{ cis_custom_rem_parsed.id }}"
+        cis_remediation_rule_name: "{{ cis_custom_rem_parsed.name }}"
+        cis_remediation_status: "{{ cis_custom_rem_parsed.status if cis_custom_rem_parsed.status in ['FIXED', 'SKIP', 'FAILED', 'ERROR'] else 'ERROR' }}"
+        cis_remediation_before: "{{ cis_custom_rem_parsed.before | default('UNKNOWN') }}"
+        cis_remediation_after: "{{ cis_custom_rem_parsed.after | default('UNKNOWN') }}"
+        cis_remediation_details: "{{ cis_custom_rem_parsed.details | default('') }}"
+      loop: "{{ cis_custom_rem_runs.results }}"
+      loop_control:
+        loop_var: custom_run
+        label: "{{ custom_run.item.id }}"
+
+  always:
+    - name: Clean up temporary remediation runner directory on target
+      ansible.builtin.file:
+        path: "{{ cis_custom_rem_tmpdir.path }}"
+        state: absent
+      when: cis_custom_rem_tmpdir is defined and cis_custom_rem_tmpdir.path is defined

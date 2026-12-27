@@ -44,12 +44,40 @@
             | round(2) | string) ~ '%'
            if cis_total | int > 0 else 'N/A' }}
 
+- name: Calculate expected CIS rule counts
+  ansible.builtin.set_fact:
+    cis_expected_automated: "{{ ((cis_members | length) * 5) + (cis_custom_automated_count | default(0) | int) }}"
+    cis_expected_manual: "{{ ((cis_members | length) * 2) + (cis_custom_manual_count | default(0) | int) }}"
+    cis_expected_total: "{{ ((cis_members | length) * 7) + (cis_custom_automated_count | default(0) | int) + (cis_custom_manual_count | default(0) | int) }}"
+
+- name: Persist CIS run and evaluate workflow
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ playbook_dir }}/../scripts/cis_workflow.py"
+      - "{{ cis_action | default('audit') }}"
+      - --root
+      - "{{ playbook_dir }}/../reports/workflow"
+    stdin: >-
+      {{ {'host': inventory_hostname,
+          'members': cis_members,
+          'expected_total': (cis_expected_total | int),
+          'results': cis_results} | to_json }}
+  delegate_to: localhost
+  become: false
+  register: cis_workflow_report
+  changed_when: true
+
+- name: Display CIS workflow outcome
+  ansible.builtin.debug:
+    msg: "{{ cis_workflow_report.stdout_lines }}"
+
 - name: Validate CIS report completeness
   ansible.builtin.assert:
     that:
-      - (cis_total | int) == ((cis_members | length) * 7)
-      - (cis_automated | int) == ((cis_members | length) * 5)
-      - (cis_manual | int) == ((cis_members | length) * 2)
+      - (cis_total | int) == (cis_expected_total | int)
+      - (cis_automated | int) == (cis_expected_automated | int)
+      - (cis_manual | int) == (cis_expected_manual | int)
       - (cis_results | map(attribute='id') | unique | list | length) == (cis_total | int)
       - >
         (cis_passed | int) +

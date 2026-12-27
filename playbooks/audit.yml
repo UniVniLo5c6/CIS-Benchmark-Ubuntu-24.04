@@ -5,6 +5,7 @@
   become: true
 
   vars:
+    cis_action: audit
     cis_members:
       - member1
       - member2
@@ -16,6 +17,11 @@
       ansible.builtin.include_role:
         name: common
         tasks_from: validate_members
+
+    - name: Check audit workflow state
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: workflow_preflight
 
   tasks:
     - name: Initialize report
@@ -30,6 +36,11 @@
       loop: "{{ cis_members }}"
       loop_control:
         loop_var: cis_member
+
+    - name: Execute custom CIS audits
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: custom_audit
 
     - name: Display audit summary
       ansible.builtin.include_role:

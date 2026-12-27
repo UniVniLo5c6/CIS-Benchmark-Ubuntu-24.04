@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "2.1.18",
+  "member": "member1",
+  "type": "Automated",
+  "title": "Ensure snmp services are not in use",
+  "profiles": [
+    "Level 1 - Server"
+  ],
+  "benchmark_version": "2.0.0",
+  "description": "",
+  "expected_summary": "Bước 1: Nothing should be returned [stdout rỗng, allowed_rc=[0, 1]] | Bước 2: Nothing should be returned [stdout rỗng, allowed_rc=[0, 1]]",
+  "manual_criteria": "",
+  "audit": {
+    "steps": [
+      {
+        "file": "01-audit.sh",
+        "sha256": "e0e44af1299708bcb7b2316dd97b888394033e728f15271cd04fdb3675778936",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "no_output",
+          "label": "Nothing should be returned"
+        }
+      },
+      {
+        "file": "02-audit.sh",
+        "sha256": "e6c20f90bc24fd4f73cd9736d6ed6b8df76d5580d74c0892a6a0affb9f6e3f02",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "no_output",
+          "label": "Nothing should be returned"
+        }
+      }
+    ]
+  },
+  "remediation": {
+    "enabled": true,
+    "risk": "high",
+    "requires_approval": true,
+    "steps": [
+      {
+        "file": "01-remediate.sh",
+        "sha256": "431b88b2b5604fd986ed7fd987e4c573c1b2b913173415b0aceb0b6da6042f0c",
+        "timeout": 60,
+        "non_interactive": true
+      },
+      {
+        "file": "02-remediate.sh",
+        "sha256": "0544f1ad2d6c2ba4b0950a7fb856b16358bdc2db3ccd1dbb2aa7de187e792ba0",
+        "timeout": 120,
+        "non_interactive": true
+      }
+    ],
+    "rollback_notes": "Xóa /etc/sysctl.d/60-cis-1.5.2.conf và chạy sysctl -w kernel.yama.ptrace_scope=0"
+  }
+}

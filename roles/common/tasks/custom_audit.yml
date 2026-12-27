@@ -1,0 +1,161 @@
+---
+- name: Check custom controls manifest
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../controls/custom/manifest.json"
+  delegate_to: localhost
+  become: false
+  register: cis_custom_manifest_stat
+
+- name: Load custom controls manifest
+  ansible.builtin.set_fact:
+    cis_custom_controls_all: >-
+      {{
+        (lookup('file', playbook_dir ~ '/../controls/custom/manifest.json') | from_json).controls
+        if cis_custom_manifest_stat.stat.exists
+        else []
+      }}
+
+- name: Filter custom controls for selected members
+  ansible.builtin.set_fact:
+    cis_custom_controls: >-
+      {{
+        cis_custom_controls_all
+        | selectattr('member', 'in', cis_members)
+        | list
+      }}
+
+- name: Record custom control counts
+  ansible.builtin.set_fact:
+    cis_custom_automated_count: >-
+      {{ cis_custom_controls | selectattr('type', 'equalto', 'Automated') | list | length }}
+    cis_custom_manual_count: >-
+      {{ cis_custom_controls | selectattr('type', 'equalto', 'Manual') | list | length }}
+
+- name: Execute custom CIS audits on target
+  when: (cis_custom_controls | length) > 0
+  block:
+    - name: Create temporary runner directory on target
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cis-custom-audit-
+      register: cis_custom_tmpdir
+
+    - name: Ensure runner subdirectories exist on target
+      ansible.builtin.file:
+        path: "{{ cis_custom_tmpdir.path }}/{{ item }}"
+        state: directory
+        mode: '0700'
+      loop:
+        - lib
+        - scripts
+        - controls/custom
+
+    - name: Stage custom control runner files on target
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.src }}"
+        dest: "{{ cis_custom_tmpdir.path }}/{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: 'lib/custom_controls.py', dest: 'lib/custom_controls.py', mode: '0644' }
+        - { src: 'scripts/run_custom_control.py', dest: 'scripts/run_custom_control.py', mode: '0755' }
+
+    - name: Stage selected custom control bundles on target
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../controls/custom/{{ item.id }}/"
+        dest: "{{ cis_custom_tmpdir.path }}/controls/custom/{{ item.id }}/"
+        mode: preserve
+      loop: "{{ cis_custom_controls }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Run custom CIS audit scripts
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ cis_custom_tmpdir.path }}/scripts/run_custom_control.py"
+          - audit
+          - --control-dir
+          - "{{ cis_custom_tmpdir.path }}/controls/custom/{{ item.id }}"
+      register: cis_custom_audit_runs
+      changed_when: false
+      failed_when: false
+      loop: "{{ cis_custom_controls }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Record custom automated audit results
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: report
+      vars:
+        cis_custom_parsed: >-
+          {{
+            (custom_run.stdout | from_json)
+            if (custom_run.rc == 0 and (custom_run.stdout | trim).startswith('{'))
+            else {
+              'id': custom_run.item.id,
+              'name': custom_run.item.title,
+              'type': custom_run.item.type,
+              'status': 'ERROR',
+              'actual': 'Runner error: ' ~ (custom_run.stderr | default('unknown error') | trim),
+              'expected': custom_run.item.expected_summary | default(''),
+              'default': 'N/A'
+            }
+          }}
+        cis_rule_id: "{{ cis_custom_parsed.id }}"
+        cis_rule_name: "{{ cis_custom_parsed.name }}"
+        cis_rule_type: "Automated"
+        cis_rule_status: "{{ cis_custom_parsed.status if cis_custom_parsed.status in ['PASS', 'FAIL', 'ERROR'] else 'ERROR' }}"
+        cis_rule_actual: "{{ cis_custom_parsed.actual | default('N/A') }}"
+        cis_rule_expected: "{{ cis_custom_parsed.expected | default('') }}"
+        cis_rule_default: "{{ cis_custom_parsed.default | default('N/A') }}"
+      loop: "{{ cis_custom_audit_runs.results | selectattr('item.type', 'equalto', 'Automated') | list }}"
+      loop_control:
+        loop_var: custom_run
+        label: "{{ custom_run.item.id }}"
+
+    - name: Store custom manual audit results
+      ansible.builtin.set_fact:
+        cis_results: >-
+          {{
+            cis_results + [{
+              'id': custom_run.item.id,
+              'name': custom_run.item.title,
+              'type': 'Manual',
+              'status': (
+                (custom_run.stdout | from_json).status
+                if (custom_run.rc == 0 and (custom_run.stdout | trim).startswith('{'))
+                else 'ERROR'
+              ),
+              'actual': (
+                (custom_run.stdout | from_json).actual
+                if (custom_run.rc == 0 and (custom_run.stdout | trim).startswith('{'))
+                else ('Runner error: ' ~ (custom_run.stderr | default('') | trim))
+              ),
+              'expected': custom_run.item.expected_summary | default('')
+            }]
+          }}
+      loop: "{{ cis_custom_audit_runs.results | selectattr('item.type', 'equalto', 'Manual') | list }}"
+      loop_control:
+        loop_var: custom_run
+        label: "{{ custom_run.item.id }}"
+
+    - name: Display CIS manual result
+      ansible.builtin.debug:
+        msg: >-
+          [{{
+            (custom_run.stdout | from_json).status
+            if (custom_run.rc == 0 and (custom_run.stdout | trim).startswith('{'))
+            else 'ERROR'
+          }}] {{ custom_run.item.id }} {{ custom_run.item.title }}
+      loop: "{{ cis_custom_audit_runs.results | selectattr('item.type', 'equalto', 'Manual') | list }}"
+      loop_control:
+        loop_var: custom_run
+        label: "{{ custom_run.item.id }}"
+
+  always:
+    - name: Clean up temporary audit runner directory on target
+      ansible.builtin.file:
+        path: "{{ cis_custom_tmpdir.path }}"
+        state: absent
+      when: cis_custom_tmpdir is defined and cis_custom_tmpdir.path is defined

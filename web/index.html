@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CIS Ubuntu 24.04 — Bộ Nạp Chỉ Tiêu</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>CIS Ubuntu 24.04 — Bộ Nạp Chỉ Tiêu</h1>
+      <p class="subtitle">Flow: 1. No ... should be returned → 2. Find output → 3. Find "PASS"</p>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="btn-new" class="btn secondary">+ Tạo mới</button>
+      <button type="button" id="btn-check-ctrl" class="btn secondary">Kiểm tra Controller</button>
+      <button type="button" id="btn-send-ctrl" class="btn primary">Gửi lên Controller</button>
+    </div>
+  </header>
+
+  <div id="ctrl-status-box" class="ctrl-status hidden" role="status" aria-live="polite">
+    <div class="ctrl-status-head">
+      <span id="ctrl-status-badge" class="badge">TRẠNG THÁI CONTROLLER</span>
+      <span id="ctrl-status-time" class="hint"></span>
+      <button type="button" id="ctrl-status-close" class="btn small secondary">Đóng</button>
+    </div>
+    <div id="ctrl-status-msg" class="ctrl-status-msg"></div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Chỉ tiêu Custom</h2>
+          <span id="custom-count" class="badge">0</span>
+        </div>
+        <div id="custom-list" class="catalog-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Mẫu nhanh theo Flow</h2>
+        <div id="template-list" class="stack"></div>
+      </section>
+
+      <details class="panel">
+        <summary class="summary-head">
+          <span>28 chỉ tiêu có sẵn</span>
+          <span id="builtin-count" class="badge muted">28</span>
+        </summary>
+        <div id="builtin-list" class="catalog-list compact" style="margin-top:0.6rem"></div>
+      </details>
+    </aside>
+
+    <main class="main">
+      <div class="tab-bar" role="tablist">
+        <button type="button" id="tab-editor" class="tab-btn active" role="tab" aria-selected="true">Nhập chỉ tiêu</button>
+        <button type="button" id="tab-guide" class="tab-btn" role="tab" aria-selected="false">Hướng dẫn chọn Option</button>
+      </div>
+
+      <div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+      <section id="guide-view" class="stack-lg hidden">
+        <div class="panel">
+          <h2>1. Chọn bước Flow Audit theo câu chữ trong tài liệu CIS</h2>
+          <table class="guide-table">
+            <thead>
+              <tr>
+                <th>Dấu hiệu trong sách CIS PDF</th>
+                <th>Chọn trên Web</th>
+                <th>Lưu ý nhanh</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Nothing should be returned</code> / <code>No ... should be returned</code></td>
+                <td><span class="badge">1. No ... should be returned</span></td>
+                <td>Stdout rỗng → PASS, có output → FAIL. Chọn <code>allowed_rc=[0,1]</code> nếu dùng <code>grep</code>/<code>dpkg-query</code>.</td>
+              </tr>
+              <tr>
+                <td>Có <code>Example output</code> (1 dòng hoặc nhiều dòng)</td>
+                <td><span class="badge">2. Find output</span> → <code>include</code> / <code>regex</code></td>
+                <td>Mặc định <code>collapse</code> tự bỏ qua khác biệt xuống dòng &amp; khoảng trắng thừa từ PDF.</td>
+              </tr>
+              <tr>
+                <td>Kiểm tra quyền file bằng <code>stat</code> (<code>0644</code>, <code>0600</code>, <code>root:root</code>)</td>
+                <td><span class="badge">2. Find output</span> → <code>file_mode</code></td>
+                <td>Tự xử lý cả typo <code>Gid: {</code> của PDF CIS và chấp nhận quyền chặt hơn (vd <code>0600 &lt;= 0644</code>).</td>
+              </tr>
+              <tr>
+                <td>Kiểm tra ngưỡng số (<code>7 or more</code>, <code>1..900</code>, <code>&lt;= 365</code>)</td>
+                <td><span class="badge">2. Find output</span> → <code>numeric_range</code></td>
+                <td>Điền <code>Min</code> / <code>Max</code> (để trống 1 đầu nếu chỉ giới hạn 1 phía) + regex nhóm 1 nếu cần.</td>
+              </tr>
+              <tr>
+                <td>Script Bash CIS tự in <code>** PASS **</code> / <code>** FAIL **</code> hoặc custom <code>[PASS]</code></td>
+                <td><span class="badge">3. Find "PASS"</span></td>
+                <td>Chọn <code>auto</code> (tránh bắt nhầm <code>/etc/passwd</code>) và <code>allowed_rc=[0,1]</code>.</td>
+              </tr>
+              <tr>
+                <td>Chỉ tiêu ghi <code>(Manual)</code></td>
+                <td>Loại: <code>Manual (PENDING)</code></td>
+                <td>Chỉ nhập lệnh Audit thu minh chứng + tiêu chí review, không nhập Remediation.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h2>2. Chọn <code>allowed_rc</code> (tránh báo <code>ERROR</code> oan)</h2>
+          <table class="guide-table">
+            <thead>
+              <tr>
+                <th>Giá trị <code>allowed_rc</code></th>
+                <th>Khi nào chọn?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>[0]</code></td>
+                <td>Lệnh luôn trả 0 khi chạy hợp lệ (<code>stat</code>, <code>awk</code>, <code>sysctl</code>, <code>cat</code>).</td>
+              </tr>
+              <tr>
+                <td><code>[0, 1]</code></td>
+                <td>Audit có <code>grep</code>, <code>dpkg-query</code>, hoặc kết thúc bằng <code>[ ... ] &amp;&amp; printf/echo</code>; Remediation có vòng <code>while ... grep &amp;&amp; sed</code>.</td>
+              </tr>
+              <tr>
+                <td><code>[0, 1, 3, 4]</code></td>
+                <td>Audit dùng <code>systemctl is-enabled</code> / <code>is-active</code> (trạng thái tắt/chưa cài trả 1, 3 hoặc 4).</td>
+              </tr>
+              <tr>
+                <td><code>[0, 5]</code></td>
+                <td>Remediation dùng <code>systemctl reload-or-restart</code> khi unit/gói có thể chưa cài trên Ubuntu tối giản (<code>rc=5: Unit not found</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h2>3. Chọn cách nhập Remediation &amp; Mức rủi ro</h2>
+          <table class="guide-table">
+            <thead>
+              <tr>
+                <th>Tình huống trong sách CIS</th>
+                <th>Cách làm trên Web</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Có mục <code>Run the following command...</code></td>
+                <td>Dán thẳng lệnh Bash vào ô Remediation (nếu có <code>apt</code> nhớ thêm <code>-y</code>).</td>
+              </tr>
+              <tr>
+                <td>Chỉ có <code>Edit &lt;file&gt; and set...</code> + khung <code>Example:</code></td>
+                <td>Mở mục <strong>Tạo lệnh từ khối Example CIS (thay nano)</strong> → nhập đường dẫn file + dán nguyên <code>Example:</code> → bấm tạo lệnh.</td>
+              </tr>
+              <tr>
+                <td>Đụng tới <code>sshd_config</code>, <code>ufw</code>, <code>sysctl</code>, <code>rsyslog TLS</code>, <code>pam.d</code>, <code>grub</code>, <code>remount</code></td>
+                <td>Chọn <code>risk = high</code> + tick <strong>Cần duyệt trước khi chạy</strong> (khi chạy trên Controller thêm <code>CIS_APPROVE_CUSTOM_HIGH_RISK=true</code>).</td>
+              </tr>
+              <tr>
+                <td>Gỡ gói thừa, chỉnh quyền file thường, blacklist module chưa nạp</td>
+                <td>Chọn <code>risk = low</code> (tự sửa luôn khi chạy <code>cis-remediate</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h2>4. 3 lỗi hay gặp khi copy từ PDF CIS</h2>
+          <ul class="guide-list">
+            <li><strong>Dấu cách thừa sau <code>\</code> (<code>\ </code>):</strong> Web tự động dọn khi lưu, không cần sửa tay.</li>
+            <li><strong>Ngắt dòng không có <code>\</code>:</strong> Ví dụ <code>tail -n</code> rớt số <code>1)</code> xuống dòng, hoặc <code>awk ... '}'</code> rớt <code>/etc/shadow</code> xuống dòng → nhớ nối lại thành 1 dòng.</li>
+            <li><strong>Dòng mẫu cú pháp có <code>&lt;...&gt;</code>:</strong> Ví dụ <code>chage --warndays &lt;N&gt; &lt;user&gt;</code> chỉ là cú pháp tham khảo, hãy lấy lệnh chạy thật ở mục <code>Example:</code> bên dưới.</li>
+          </ul>
+        </div>
+      </section>
+
+      <form id="control-form" class="stack-lg">
+        <section class="panel">
+          <h2>1. Thông tin chỉ tiêu</h2>
+          <div class="grid-3">
+            <label>
+              <span>Mã CIS *</span>
+              <input id="f-id" type="text" placeholder="vd: 2.1.18" required>
+            </label>
+            <label>
+              <span>Nhóm *</span>
+              <select id="f-member">
+                <option value="member1">member1 (Baseline)</option>
+                <option value="member2">member2 (Network/SSH/UFW)</option>
+                <option value="member3">member3 (File/Account)</option>
+                <option value="member4">member4 (Logging)</option>
+              </select>
+            </label>
+            <label>
+              <span>Loại *</span>
+              <select id="f-type">
+                <option value="Automated">Automated</option>
+                <option value="Manual">Manual (PENDING)</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>Tiêu đề chỉ tiêu *</span>
+            <input id="f-title" type="text" placeholder="Ensure ..." required>
+          </label>
+
+          <label id="manual-criteria-wrap" class="hidden">
+            <span>Tiêu chí đánh giá Manual *</span>
+            <textarea id="f-manual-criteria" rows="2" placeholder="Quản trị viên cần kiểm tra điều gì từ minh chứng thu được..."></textarea>
+          </label>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>2. Audit &amp; Flow đánh giá</h2>
+            <button type="button" id="btn-add-audit" class="btn small secondary">+ Thêm bước</button>
+          </div>
+          <div id="audit-steps" class="stack"></div>
+        </section>
+
+        <section id="remediation-section" class="panel">
+          <div class="panel-head">
+            <h2>3. Remediation</h2>
+            <button type="button" id="btn-add-rem" class="btn small secondary">+ Thêm bước</button>
+          </div>
+
+          <div class="grid-3">
+            <label class="checkbox-inline">
+              <input id="f-rem-enabled" type="checkbox" checked>
+              <span>Bật Remediation</span>
+            </label>
+            <label>
+              <span>Mức rủi ro</span>
+              <select id="f-rem-risk">
+                <option value="low">low (Thấp)</option>
+                <option value="high">high (Cao — SSH/UFW/sysctl/TLS)</option>
+              </select>
+            </label>
+            <label class="checkbox-inline">
+              <input id="f-rem-approval" type="checkbox">
+              <span>Cần duyệt trước khi chạy</span>
+            </label>
+          </div>
+
+          <label id="rollback-wrap" class="hidden">
+            <span>Ghi chú Rollback</span>
+            <input id="f-rem-rollback" type="text" placeholder="Lệnh khôi phục nếu phát sinh sự cố...">
+          </label>
+
+          <div id="rem-steps" class="stack"></div>
+        </section>
+
+        <section class="panel">
+          <div class="action-bar">
+            <div class="action-buttons">
+              <button type="button" id="btn-preview" class="btn primary-outline">Kiểm tra mẫu</button>
+              <button type="submit" id="btn-save" class="btn primary">Lưu chỉ tiêu</button>
+              <button type="button" id="btn-delete" class="btn danger hidden">Xóa</button>
+            </div>
+            <label class="checkbox-inline" style="margin:0">
+              <input id="f-overwrite" type="checkbox">
+              <span>Ghi đè nếu đã có</span>
+            </label>
+          </div>
+          <div id="preview-box" class="preview-box hidden"></div>
+        </section>
+      </form>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

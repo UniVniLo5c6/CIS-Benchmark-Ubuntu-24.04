@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "1.6.8",
+  "member": "member1",
+  "type": "Automated",
+  "title": "Ensure access to /etc/issue.net is configured",
+  "profiles": [
+    "Level 1 - Server"
+  ],
+  "benchmark_version": "2.0.0",
+  "description": "",
+  "expected_summary": "Bước 1: Find output: mode <= 0644 & uid=0, gid=0 [allowed_rc=[0, 1]]",
+  "manual_criteria": "",
+  "audit": {
+    "steps": [
+      {
+        "file": "01-audit.sh",
+        "sha256": "9ddaf5dfe2674243f477afee3bd1f3e8648ffc4d3fbabf34e65fffac763e1424",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "find_output",
+          "combinator": "all",
+          "rules": [
+            {
+              "op": "file_mode",
+              "max_mode": "0644",
+              "uid": 0,
+              "gid": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "remediation": {
+    "enabled": true,
+    "risk": "low",
+    "requires_approval": false,
+    "steps": [
+      {
+        "file": "01-remediate.sh",
+        "sha256": "87c90307e4f7dee32183839a80f9b1e0054816b4f059d4ed61608463ddcce764",
+        "timeout": 120,
+        "allowed_rc": [
+          0
+        ],
+        "non_interactive": true
+      },
+      {
+        "file": "02-remediate.sh",
+        "sha256": "2bda1d6fb21b7332c50524a61e2ea894c8fa2e7be4feaeecd3e8af5c88e15db8",
+        "timeout": 120,
+        "allowed_rc": [
+          0
+        ],
+        "non_interactive": true
+      }
+    ],
+    "rollback_notes": ""
+  }
+}

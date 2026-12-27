@@ -67,9 +67,12 @@ class CallbackModule(CallbackBase):
             }
 
             status = message.split(" ", 1)[0]
+            color = colors.get(status, "white")
+            if status == "[SKIP]" and "requires approval" in message:
+                color = "magenta"
 
             self._display.display(
-                stringc(status, colors.get(status, "white"))
+                stringc(status, color)
                 + message[len(status):]
             )
         elif task.endswith("Display CIS manual result"):
@@ -104,13 +107,42 @@ class CallbackModule(CallbackBase):
             for line in data.get("msg", []):
                 self._display.display(str(line))
 
+        elif task.endswith("Display CIS workflow outcome"):
+            lines = [str(line) for line in data.get("msg", [])]
+            header = lines[0] if lines else ""
+            if "| PASS |" in header or "| COMPLETED |" in header or "| REVIEW |" in header:
+                header_color = "green"
+                path_color = "green"
+            elif "| ERROR |" in header:
+                header_color = "yellow"
+                path_color = "cyan"
+            elif "| FAIL |" in header or "| FAILED |" in header:
+                header_color = "red"
+                path_color = "cyan"
+            else:
+                header_color = "cyan"
+                path_color = "cyan"
+
+            for index, text in enumerate(lines):
+                if index == 0:
+                    self._display.display(text, color=header_color)
+                elif text.startswith(("Report:", "Results:", "Pass report:", "State:")):
+                    self._display.display(text, color=path_color)
+                else:
+                    self._display.display(text, color="cyan")
+
     def v2_runner_on_failed(self, result, ignore_errors=False):
 
+        detail = (
+            result._result.get("stderr")
+            or result._result.get("msg")
+            or "Unknown error"
+        )
         self._display.display(
             "[TASK ERROR] {} | {} | {}".format(
                 result._host.get_name(),
                 result._task.get_name(),
-                result._result.get("msg", "Unknown error")
+                str(detail).strip()
             ),
             color="red"
         )
