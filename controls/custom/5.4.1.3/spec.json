@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "5.4.1.3",
-  "member": "member1",
+  "member": "member3",
   "type": "Automated",
   "title": "Ensure password expiration warning days is configured",
   "profiles": [

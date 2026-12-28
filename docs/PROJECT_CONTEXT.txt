@@ -1,0 +1,269 @@
+================================================================================
+CIS BENCHMARK AUTOMATION — UBUNTU 24.04 LTS (v2.0.0)
+CONTEXT & HANDOFF GUIDE (NHÁNH CHÍNH: main)
+================================================================================
+
+1. TỔNG QUAN DỰ ÁN & CẤU TRÚC 3 NHÁNH GIT
+--------------------------------------------------------------------------------
+Dự án tự động hóa quy trình Audit -> Remediation -> Re-audit -> Verify theo chuẩn
+CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 trên AWS Academy Learner Lab (nhóm 4 thành viên).
+
+Repo được tổ chức thành 3 nhánh độc lập (không trộn chuẩn giữa các nhánh):
+  - main                       : Hệ thống chính dùng Ansible thuần + Web local nạp chỉ tiêu động.
+  - feat/ansible-goss-workflow : Nhánh tích hợp công cụ Goss (lệnh cis-goss-*).
+  - feat/openscap-sce-audit    : Nhánh tích hợp công cụ OpenSCAP SCE (lệnh cis-SCAP-*).
+
+
+2. KIẾN TRÚC HẠ TẦNG LAB V3 & THƯ MỤC LÀM VIỆC
+--------------------------------------------------------------------------------
+Mô hình 4 thành phần:
+  [Local WSL] --(SSH)--> [Controller-v3] --(Ansible/SSH nội bộ)--> [Victim-v3]
+                                          \--(Ansible/SSH nội bộ)--> [Logger-v3]
+  [Victim-v3] --(Syslog TLS TCP 6514)--> [Logger-v3]
+
+Thư mục làm việc trên từng máy:
+  - Local (WSL):
+      ~/projects/CIS-Benchmark-Ubuntu-24.04
+      (chứa source Git, web local cis-web, controls/custom/, cấu hình SSH v3)
+  - EC2 Controller (cis-controller-v3):
+      ~/projects/cis-benchmark-unified     : thư mục chạy hệ thống chính (main)
+      ~/.venvs/ansible                     : Python venv cài ansible-core==2.17.14
+      ~/.ssh/cis-v3.conf                   : SSH config nội bộ tới Victim & Logger
+      ~/cis-v3-lab.env                     : biến môi trường lab (CIS_VICTIM_IP, ...)
+      ~/projects/cis-benchmark-unified/reports/workflow/<host>/ : state.json & báo cáo
+  - EC2 Victim (cis-victim-v3):
+      Không lưu source CIS cố định. Ansible chép script tạm vào /tmp/cis-custom-*
+      và tự xóa sạch sau khi chạy xong (khối block/always).
+      Dịch vụ ứng dụng đang chạy: cis-nginx-v3, cis-wordpress-v3, cis-mariadb-v3
+      (HTTP phục vụ trên 127.0.0.1:8080).
+  - EC2 Logger (cis-logger-v3):
+      Chạy rsyslog nhận log TLS cổng TCP 6514 từ Victim-v3.
+
+
+3. PHẠM VI CHỈ TIÊU HIỆN TẠI TRÊN NHÁNH MAIN (34 CHỈ TIÊU)
+--------------------------------------------------------------------------------
+A. 28 chỉ tiêu có sẵn (roles/member1..4):
+  - member1 (Baseline):
+      Automated: 1.1.1.1, 1.1.2.2.4, 1.2.1.2, 1.2.1.4, 1.5.7
+      Manual   : 1.2.2.1, 6.2.3.30
+  - member2 (Network / Firewall / SSH):
+      Automated: 3.3.1.1, 3.3.1.2, 3.3.1.3, 4.1.4, 5.1.24
+      Manual   : 2.1.4, 3.1.1
+  - member3 (File / Account):
+      Automated: 5.4.3.1, 5.4.3.2, 7.1.1, 7.1.2, 7.1.3
+      Manual   : 7.1.13, 1.1.1.11
+  - member4 (Logging):
+      Automated: 6.1.1.1.1, 6.1.2.1, 6.1.2.2, 6.1.2.8, 6.1.2.9
+      Manual   : 6.1.1.1.4, 6.1.1.1.5
+
+B. 6 chỉ tiêu Custom nạp qua Web local (controls/custom/manifest.json):
+  - member1: 1.5.12 (systemd-coredump Storage), 1.6.8 (/etc/issue.net access)
+  - member2: 2.1.18 (snmp services), 3.3.1.8 (net.ipv4.conf.all.accept_redirects)
+  - member3: 5.4.1.3 (PASS_WARN_AGE >= 7)
+  - member4: 6.2.2.3 (auditd disk_full_action & disk_error_action)
+
+
+4. CÁCH ANSIBLE ĐƯỢC ÁP DỤNG TRONG HỆ THỐNG
+--------------------------------------------------------------------------------
+  - ansible.cfg                : cấu hình roles_path, callback_plugins, host_key_checking,
+                                 pipelining.
+  - Inventory (inventory/v3.yml): tách nhóm controller, victim, logger và biến theo host.
+  - Playbooks vận hành CIS     : playbooks/audit.yml, playbooks/remediation.yml,
+                                 playbooks/re_audit.yml, playbooks/verify_v3.yml.
+  - Roles                      : roles/member1..4 (28 rule gốc), roles/common (báo cáo,
+                                 validate, state machine, custom_audit, custom_remediation),
+                                 roles/setup_* & provision (dựng hạ tầng).
+  - Custom Callback Plugin     : callback_plugins/cis_report.py (tô màu kết quả PASS/FAIL/
+                                 ERROR/SKIP, tô màu tím cho SKIP chờ duyệt rủi ro cao,
+                                 tô màu xanh cho đường dẫn lưu Results/Report khi đạt).
+  - Thứ tự Remediation an toàn : chạy member1 -> member3 -> member4 -> member2 (để các rule
+                                 SSH/UFW/mạng chạy sau cùng).
+  - Quản lý trạng thái         : scripts/cis_workflow.py ghi state.json + 3 cờ
+                                 failSystem.flag, remediate.flag, failRemediate.flag.
+
+
+5. DANH SÁCH LỆNH VẬN HÀNH (PHÂN BIỆT LỆNH GỌI PLAYBOOK VS LỆNH THUẦN)
+--------------------------------------------------------------------------------
+A. Trên Local (WSL) — nạp từ scripts/cis_commands.sh (KHÔNG gọi playbook):
+  cis-refresh [--check] [--allow-new-ip] : Kiểm tra / mở Security Group SSH tới Controller.
+  cis-web                                : Mở Web local nạp chỉ tiêu (http://127.0.0.1:8765).
+  cis-connect                            : SSH lên cis-controller-v3.
+  (Các lệnh cis-audit/remediate/reaudit/verify/status/ssh cố tình bị chặn trên WSL để tránh chạy nhầm.)
+
+B. Trên Controller (cis-controller-v3) — nạp từ scripts/cis_controller_commands.sh:
+  * Lệnh CÓ gọi ansible-playbook:
+    cis-audit [member1-4|all]     -> playbooks/audit.yml
+    cis-remediate <member1-4|all> -> playbooks/remediation.yml
+    cis-reaudit [member1-4|all]   -> playbooks/re_audit.yml
+    cis-verify [v3|initial|final] -> playbooks/verify_v3.yml (mặc định v3)
+
+  * Lệnh KHÔNG gọi playbook (Bash/Python/SSH thuần):
+    cis-status [target]           -> Xem reports/workflow/<host>/state.json (3 cờ).
+    cis-resetWKFL [target]        -> Hạ 3 cờ & reset state.json (giữ nguyên báo cáo lịch sử).
+    cis-ssh [command]             -> SSH từ Controller sang Victim-v3 (~/.ssh/cis-v3.conf).
+
+C. Biến môi trường duyệt Remediation rủi ro cao (mặc định đều false):
+  CIS_APPROVE_UFW=true               (duyệt 4.1.4)
+  CIS_APPROVE_SSH=true               (duyệt 5.1.24)
+  CIS_APPROVE_TLS=true               (duyệt 6.1.2.9)
+  CIS_APPROVE_CUSTOM_HIGH_RISK=true  (duyệt các chỉ tiêu custom có tick "Cần duyệt")
+
+  Ví dụ:
+    CIS_APPROVE_CUSTOM_HIGH_RISK=true cis-remediate all
+
+
+6. QUY TRÌNH LÀM VIỆC CHUẨN (END-TO-END FLOW)
+--------------------------------------------------------------------------------
+Bước 1 (WSL Local):
+  1. Bật OpenVPN (hoặc kiểm tra IP bằng: cis-refresh --check).
+  2. Nếu cần thêm/sửa chỉ tiêu: chạy `cis-web`, mở http://127.0.0.1:8765 ->
+     tạo/sửa -> Kiểm tra mẫu -> Lưu chỉ tiêu -> bấm "Gửi lên Controller".
+  3. SSH lên Controller: `cis-connect`.
+
+Bước 2 (Controller-v3):
+  1. Kiểm tra trạng thái & dịch vụ ban đầu:
+       cis-status
+       cis-verify
+  2. Chạy Audit:
+       cis-audit all
+     -> Nếu có FAIL/ERROR: bật failSystem=True (chặn chạy audit đè).
+     -> Nếu 0 FAIL, 0 ERROR và chỉ còn Manual PENDING: trạng thái REVIEW (failSystem=False).
+  3. Xem báo cáo (summary.json, results.json), rồi chạy Remediation:
+       cis-remediate all   (kèm biến CIS_APPROVE_* nếu đã duyệt mục rủi ro cao)
+     -> Hoàn tất không lỗi: bật remediate=True.
+  4. Chạy Re-audit:
+       cis-reaudit all
+     -> Tự so sánh với baseline audit gốc, xuất comparison.csv.
+     -> Đạt hết PASS: hạ cờ và xuất pass-report.json.
+  5. Bắt buộc xác nhận lại dịch vụ ứng dụng sau khi harden:
+       cis-verify
+  6. Khi cần bắt đầu lại vòng workflow mới:
+       cis-resetWKFL
+
+Lưu ý đặc biệt với 3.3.1.1 / 3.3.1.2 / 3.3.1.3:
+  Trong nhân Linux, net.ipv4.ip_forward (3.3.1.1) là công tắc tổng điều khiển luôn
+  conf.all.forwarding (3.3.1.2) và conf.default.forwarding (3.3.1.3). Khi 3.3.1.1 được
+  FIXED về 0, hai mục còn lại tự động đạt PASS và hiện [SKIP] trong remediation.
+
+
+7. SỬ DỤNG WEB LOCAL NẠP CHỈ TIÊU (cis-web)
+--------------------------------------------------------------------------------
+Chạy trên WSL: `cis-web` (mở http://127.0.0.1:8765 trên trình duyệt Windows).
+Web có 2 tab: "Nhập chỉ tiêu" và "Hướng dẫn chọn Option".
+
+Hợp đồng đánh giá 2 tầng cho mỗi bước Audit:
+  - Tầng 1 (Execution): kiểm tra allowed_rc và stderr. Sai -> luôn ra ERROR (chặn sửa nhầm).
+      [0]         : lệnh thông thường (stat, awk, sysctl, cat)
+      [0,1]       : grep, dpkg-query, hoặc script CIS kết thúc bằng "[ ... ] && printf/echo"
+      [0,1,3,4]   : systemctl is-enabled / is-active
+  - Tầng 2 (Flow 3 bước):
+      1. No ... should be returned : stdout rỗng -> PASS, có output -> FAIL.
+      2. Find output               : tìm trong output nhiều dòng (include/regex/exact/
+                                     exclude/file_mode/numeric_range/rc_equals; hỗ trợ AND/OR;
+                                     mặc định normalization=collapse chống lệch xuống dòng PDF).
+      3. Find "PASS"               : script tự in ** PASS ** / [PASS] / Status: PASS (tránh
+                                     bắt nhầm /etc/passwd).
+
+Phần Remediation:
+  - Dán trực tiếp lệnh từ mục "Run the following command..." trong sách CIS, HOẶC
+  - Với mục "Edit <file> and set..." có khối Example:, dùng công cụ "Tạo lệnh từ khối Example
+    CIS (thay nano)" ngay dưới ô Remediation để tự sinh lệnh Bash idempotent.
+  - Hỗ trợ allowed_rc cho từng bước Remediation (vd [0,1] cho vòng grep/while, [0,5] cho
+    systemctl reload khi unit chưa cài) để giữ nguyên 100% script gốc từ PDF CIS.
+  - Nút "Gửi lên Controller": đóng gói tar.gz, xác minh SHA-256 trên Controller, thay sạch
+    controls/custom/ và đọc kiểm ngược danh sách ID thật từ manifest.json trên Controller.
+
+
+8. KIỂM THỬ TỰ ĐỘNG & LƯU Ý AN TOÀN
+--------------------------------------------------------------------------------
+Chạy unit test & kiểm tra cú pháp trên WSL:
+  source ~/.venvs/ansible/bin/activate
+  python tests/test_control_web.py -v
+  python tests/test_remediation_recording.py -v
+  ansible-playbook --syntax-check -i inventory/hosts.ini.example \
+      playbooks/audit.yml playbooks/remediation.yml playbooks/re_audit.yml
+
+Lưu ý an toàn:
+  - Không commit các file local nhạy cảm (*.pem, *.key, group_vars/aws.yml,
+    deployment/*.local, inventory/hosts.ini, reports/, manual_results.*.yml).
+  - Không chạy cis-web trên EC2 Controller; chỉ chạy local 127.0.0.1 trên WSL.
+  - Luôn chạy cis-verify sau mỗi lần harden để chứng minh ứng dụng và TLS log vẫn hoạt động.
+
+
+9. HƯỚNG DẪN CÀI ĐẶT NHANH TRÊN MÁY THÀNH VIÊN MỚI (KHÁC MÔI TRƯỜNG LOCAL)
+--------------------------------------------------------------------------------
+Code trong repo KHÔNG hardcode username hay đường dẫn máy trưởng nhóm (mọi đường dẫn
+đều dùng $HOME hoặc tính tương đối từ vị trí repo). Thành viên mới chỉ cần:
+
+A. Bước cài đặt chung (ai cũng làm — mất ~1 phút, KHÔNG cần cài Ansible hay pip):
+  1. Clone repo nhánh main vào WSL/Ubuntu:
+       mkdir -p ~/projects
+       git clone <REPOSITORY_URL> ~/projects/CIS-Benchmark-Ubuntu-24.04
+       cd ~/projects/CIS-Benchmark-Ubuntu-24.04
+  2. Gắn alias vào ~/.bashrc:
+       echo 'source "$HOME/projects/CIS-Benchmark-Ubuntu-24.04/scripts/cis_commands.sh"' >> ~/.bashrc
+       source ~/.bashrc
+  3. Chạy Web local (chỉ dùng Python 3 có sẵn, không cần cài thư viện ngoài):
+       cis-web
+     -> Mở http://127.0.0.1:8765 trên trình duyệt để tạo/sửa/test chỉ tiêu mới.
+
+B. Cách 1 — Nếu thành viên CHỈ viết & test chỉ tiêu (không cần quyền SSH lên AWS):
+  - Dùng cis-web tạo/test 2 mẫu PASS/FAIL và lưu vào controls/custom/.
+  - Commit và push lên GitHub; trưởng nhóm `git pull` rồi bấm "Gửi lên Controller".
+
+C. Cách 2 — Nếu thành viên được cấp quyền SSH trực tiếp lên Controller-v3:
+  1. Nhận file key SSH từ trưởng nhóm (gửi riêng ngoài Git) và phân quyền:
+       mkdir -p ~/.ssh && chmod 700 ~/.ssh
+       chmod 600 ~/.ssh/vockey.pem
+  2. Tạo file cấu hình SSH local từ file mẫu:
+       cp deployment/ssh_config.v3.example deployment/ssh_config.v3.local
+     Mở deployment/ssh_config.v3.local và thay <CONTROLLER_PUBLIC_IP> bằng Public IP
+     hiện tại của cis-controller-v3.
+  3. Đảm bảo IP máy thành viên được mở cổng 22 trên Security Group (dùng chung OpenVPN
+     hoặc nhờ trưởng nhóm mở IP — thành viên KHÔNG cần AWS credentials nếu không chạy cis-refresh).
+  4. Kiểm tra kết nối:
+       cis-connect            # SSH lên Controller-v3
+     Hoặc trên cis-web bấm "Kiểm tra Controller" -> "Gửi lên Controller".
+
+
+10. HƯỚNG DẪN CHẠY 2 NHÁNH CÔNG CỤ (GOSS & OPENSCAP) TRÊN MÁY THÀNH VIÊN
+--------------------------------------------------------------------------------
+Khác với nhánh main (chạy Ansible trên EC2 Controller), hai nhánh công cụ
+(feat/ansible-goss-workflow và feat/openscap-sce-audit) chạy Ansible trực tiếp
+từ máy WSL điều phối qua ProxyJump (cis-controller-v3 -> cis-victim-v3).
+
+A. Chuẩn bị chung trên WSL thành viên (chỉ làm 1 lần):
+  1. Cài Ansible Core 2.17.14 vào venv (KHÔNG dùng bản apt 2.10 vì lỗi với Ubuntu 24.04):
+       python3 -m venv ~/.venvs/ansible
+       ~/.venvs/ansible/bin/pip install ansible-core==2.17.14
+  2. Chuẩn bị 3 file cấu hình local (đều bị .gitignore, tạo từ bản .example):
+       - deployment/ssh_config.v3.local  (dùng ~/.ssh/vockey.pem quyền 600 + IP Controller-v3)
+       - deployment/lab.env.v3.local     (chmod 600; copy từ deployment/lab.env.v3.example)
+       - ansible/inventory/v3.ini        (copy từ ansible/inventory/v3.ini.example)
+  3. Đảm bảo đã bật OpenVPN hoặc IP máy đã được mở cổng 22 trên SG của Controller-v3.
+
+B. Chạy nhánh Goss (feat/ansible-goss-workflow):
+  git checkout feat/ansible-goss-workflow
+  source ~/projects/CIS-Benchmark-Ubuntu-24.04/commands/aliases.sh
+  cis-goss --list-hosts          # xác nhận thấy cis-victim-v3
+  cis-goss-audit                 # audit bằng Goss v0.4.9 (tự tải & kiểm SHA-256 nếu thiếu)
+  cis-goss-remediate             # sửa lỗi theo quy trình nhánh Goss
+  cis-goss-reaudit               # đo lại
+  cis-goss-compare               # so sánh trước - sau (hoặc cis-goss-show)
+
+C. Chạy nhánh OpenSCAP SCE (feat/openscap-sce-audit):
+  (Yêu cầu máy Victim-v3 đã cài sẵn gói oscap có hỗ trợ SCE; nhánh này chỉ audit/reaudit,
+  KHÔNG dùng --remediate.)
+  git checkout feat/openscap-sce-audit
+  source ~/projects/CIS-Benchmark-Ubuntu-24.04/commands/aliases.sh
+  cis-SCAP-audit                 # có thể lọc: --rule 7.1.3 hoặc --member member2
+  cis-SCAP-reaudit
+  cis-SCAP-show                  # xem kết quả theo mã CIS
+  cis-SCAP-compare               # so sánh trước - sau
+  (Báo cáo lưu tại: reports/openscap/cis-victim-v3/<run>/{results.xml,report.html})
+
+Lưu ý khi chuyển nhánh:
+  - Sau mỗi lần `git checkout` giữa main và nhánh Goss/OpenSCAP, nhớ chạy lại:
+      source ~/.bashrc
+    (hoặc source đúng file scripts/cis_commands.sh / commands/aliases.sh tương ứng).
+================================================================================

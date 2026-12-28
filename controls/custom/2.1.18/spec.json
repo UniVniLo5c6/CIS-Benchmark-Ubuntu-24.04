@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "2.1.18",
-  "member": "member1",
+  "member": "member2",
   "type": "Automated",
   "title": "Ensure snmp services are not in use",
   "profiles": [
@@ -58,12 +58,18 @@
         "file": "01-remediate.sh",
         "sha256": "431b88b2b5604fd986ed7fd987e4c573c1b2b913173415b0aceb0b6da6042f0c",
         "timeout": 60,
+        "allowed_rc": [
+          0
+        ],
         "non_interactive": true
       },
       {
         "file": "02-remediate.sh",
         "sha256": "0544f1ad2d6c2ba4b0950a7fb856b16358bdc2db3ccd1dbb2aa7de187e792ba0",
         "timeout": 120,
+        "allowed_rc": [
+          0
+        ],
         "non_interactive": true
       }
     ],

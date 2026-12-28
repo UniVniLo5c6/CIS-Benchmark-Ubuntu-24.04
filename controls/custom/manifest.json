@@ -29,7 +29,7 @@
     },
     {
       "id": "2.1.18",
-      "member": "member1",
+      "member": "member2",
       "type": "Automated",
       "title": "Ensure snmp services are not in use",
       "profiles": [
@@ -42,7 +42,7 @@
     },
     {
       "id": "3.3.1.8",
-      "member": "member1",
+      "member": "member2",
       "type": "Automated",
       "title": "Ensure net.ipv4.conf.all.accept_redirects is configured",
       "profiles": [
@@ -55,7 +55,7 @@
     },
     {
       "id": "5.4.1.3",
-      "member": "member1",
+      "member": "member3",
       "type": "Automated",
       "title": "Ensure password expiration warning days is configured",
       "profiles": [
@@ -65,6 +65,19 @@
       "remediation_enabled": true,
       "risk": "high",
       "requires_approval": true
+    },
+    {
+      "id": "6.2.2.3",
+      "member": "member4",
+      "type": "Automated",
+      "title": "Ensure system is disabled when audit logs are full",
+      "profiles": [
+        "Level 1 - Server"
+      ],
+      "expected_summary": "Bước 1: Find output: include('disk_full_action = halt') OR include('disk_full_action = single') [allowed_rc=[0, 1]] | Bước 2: Find output: include('disk_error_action = halt') OR include('disk_error_action = syslog') OR include('disk_error_action = single') [allowed_rc=[0, 1]]",
+      "remediation_enabled": true,
+      "risk": "low",
+      "requires_approval": false
     }
   ]
 }

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "6.2.2.3",
+  "member": "member4",
+  "type": "Automated",
+  "title": "Ensure system is disabled when audit logs are full",
+  "profiles": [
+    "Level 1 - Server"
+  ],
+  "benchmark_version": "2.0.0",
+  "description": "",
+  "expected_summary": "Bước 1: Find output: include('disk_full_action = halt') OR include('disk_full_action = single') [allowed_rc=[0, 1]] | Bước 2: Find output: include('disk_error_action = halt') OR include('disk_error_action = syslog') OR include('disk_error_action = single') [allowed_rc=[0, 1]]",
+  "manual_criteria": "",
+  "audit": {
+    "steps": [
+      {
+        "file": "01-audit.sh",
+        "sha256": "be4fff0d332a3b86252cdbc1834c82dd1f25b1d51dbaa5252912308f8c25ebe9",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "find_output",
+          "combinator": "any",
+          "rules": [
+            {
+              "op": "include",
+              "value": "disk_full_action = halt",
+              "normalization": "collapse"
+            },
+            {
+              "op": "include",
+              "value": "disk_full_action = single",
+              "normalization": "collapse"
+            }
+          ]
+        }
+      },
+      {
+        "file": "02-audit.sh",
+        "sha256": "64e0b295bcf35ceb92f88fbd6e7166a9878d9412bb50a9b2c15506751dcdbb48",
+        "timeout": 30,
+        "execution": {
+          "allowed_rc": [
+            0,
+            1
+          ],
+          "allow_stderr": false,
+          "stderr_ignore_patterns": []
+        },
+        "evaluation": {
+          "mode": "find_output",
+          "combinator": "any",
+          "rules": [
+            {
+              "op": "include",
+              "value": "disk_error_action = halt",
+              "normalization": "collapse"
+            },
+            {
+              "op": "include",
+              "value": "disk_error_action = syslog",
+              "normalization": "collapse"
+            },
+            {
+              "op": "include",
+              "value": "disk_error_action = single",
+              "normalization": "collapse"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "remediation": {
+    "enabled": true,
+    "risk": "low",
+    "requires_approval": false,
+    "steps": [
+      {
+        "file": "01-remediate.sh",
+        "sha256": "4ae9540acc013338ebe327172a07032a769f9721e12155fd68b2239bd5bcb2ab",
+        "timeout": 120,
+        "allowed_rc": [
+          0
+        ],
+        "non_interactive": true
+      }
+    ],
+    "rollback_notes": ""
+  }
+}
