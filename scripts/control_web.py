@@ -289,6 +289,8 @@ SYNC_ITEMS = (
     'scripts/cis_workflow.py',
     'scripts/init_manual_results.py',
     'scripts/cis_controller_commands.sh',
+    'scripts/crosscheck_probe.py',
+    'scripts/crosscheck_report.py',
     'callback_plugins/cis_report.py',
     'playbooks/audit.yml',
     'playbooks/remediation.yml',
