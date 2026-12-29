@@ -69,6 +69,30 @@ Nếu cần bắt đầu lại vòng workflow mới (giữ nguyên toàn bộ b�
 cis-resetWKFL
 ```
 
+## Đối chứng kết quả audit
+
+`cis-crosscheck` đo lại 26 mục Automated bằng `scripts/crosscheck_probe.py` rồi ghép với `results.json` của lần audit mới nhất theo mã CIS. Script này chỉ đọc, chạy qua SSH và không để lại tệp trên Victim.
+
+```bash
+cis-audit all
+cis-crosscheck               # hoặc: cis-crosscheck reports/workflow/<máy>/<lần chạy>/results.json
+```
+
+Chạy ngay sau audit để hai lần đo thấy cùng một trạng thái. Báo cáo nằm ở `reports/crosscheck/<máy>/<thời điểm>/` gồm `crosscheck.md`, `crosscheck.csv` và `probe.json`. Mã thoát là 0 khi mọi mục khớp, 1 khi có mục lệch hoặc không so được, 2 khi không lấy được dữ liệu.
+
+| | Audit chính | Đối chứng |
+|---|---|---|
+| Gói đã cài | `dpkg-query` | `/var/lib/dpkg/status` |
+| Dịch vụ | `systemctl` | cgroup và liên kết `.wants` |
+| Tham số nhân | `sysctl`, `systemd-sysctl --cat-config` | `/proc/sys`, tự sắp thứ tự `sysctl.d` |
+| SSH | `sshd -T`, `ss` | `sshd_config`, `/proc/net/tcp` |
+| UFW | `ufw status verbose` | `/etc/default/ufw`, chính sách chuỗi OUTPUT |
+| TMOUT | tìm chuỗi trong tệp | mở một login shell mới rồi đọc biến |
+
+Hai script đo theo hai cách khác nhau nhưng đều do nhóm viết từ cùng tài liệu CIS. Kết quả khớp giúp loại lỗi đọc và phân tích dữ liệu; nó không thay cho công cụ của bên thứ ba khi nhóm hiểu sai chính yêu cầu.
+
+Khi có mục lệch, đọc cột "Đối chứng đo được" cùng giá trị `actual` trong CSV, chạy lại lệnh trong tài liệu CIS trên Victim, rồi mới kết luận bên nào sai.
+
 ## Dịch vụ nguồn mở
 
 Kết quả CIS và khả năng hoạt động của ứng dụng là hai phép đo riêng. Hệ hiện tại dùng Controller-v3, Victim-v3 (`cis-nginx-v3`, `cis-wordpress-v3`, `cis-mariadb-v3`) và Logger-v3 (nhận log TLS 6514 riêng). Lệnh `cis-verify` (mặc định `v3`, gọi `playbooks/verify_v3.yml`) kiểm tra đồng thời cả Victim-v3 và Logger-v3. Chưa chạy `cis-verify` sau khi harden thì ghi `UNVERIFIED`; 100% PASS CIS không thay thế cho bước xác nhận dịch vụ.

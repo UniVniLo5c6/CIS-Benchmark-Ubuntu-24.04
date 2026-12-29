@@ -72,7 +72,7 @@
       "type": "Automated",
       "title": "Ensure system is disabled when audit logs are full",
       "profiles": [
-        "Level 1 - Server"
+        "Level 2 - Server"
       ],
       "expected_summary": "Bước 1: Find output: include('disk_full_action = halt') OR include('disk_full_action = single') [allowed_rc=[0, 1]] | Bước 2: Find output: include('disk_error_action = halt') OR include('disk_error_action = syslog') OR include('disk_error_action = single') [allowed_rc=[0, 1]]",
       "remediation_enabled": true,

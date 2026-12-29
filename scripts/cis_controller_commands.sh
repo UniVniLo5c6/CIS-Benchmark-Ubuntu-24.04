@@ -290,3 +290,27 @@ cis-ssh() {
     echo "[CIS | Controller] [ERROR] Cannot SSH to Victim: missing ~/.ssh/cis-v3.conf and $ssh_key."
     return 1
 }
+
+# Measure the 26 Automated controls a second time with a separate read-only probe
+# and join the outcome with the latest audit (or the given results.json) by CIS ID.
+cis-crosscheck() (
+    set -uo pipefail
+    cd "$CIS_CONTROLLER_PROJECT_DIR" || exit 2
+    _cis_load_v3_defaults
+
+    local target="${CIS_TARGET:-cis-victim-v3}"
+    local out="reports/crosscheck/$target/$(date -u +%Y%m%dT%H%M%SZ)"
+    local source=(--workflow-dir "reports/workflow/$target")
+    [[ -n "${1:-}" ]] && source=(--results "$1")
+
+    if [[ ! "$target" =~ ^[a-zA-Z0-9-]+$ ]]; then
+        echo "[CIS | Controller] [ERROR] Invalid target name: $target"
+        exit 2
+    fi
+    mkdir -p "$out" || exit 2
+    if ! cis-ssh 'sudo -n python3 -I -' < scripts/crosscheck_probe.py > "$out/probe.json"; then
+        echo "[CIS | Controller] [ERROR] Probe failed on $target; see $out/probe.json"
+        exit 2
+    fi
+    python3 scripts/crosscheck_report.py "${source[@]}" --probe "$out/probe.json" --out "$out"
+)

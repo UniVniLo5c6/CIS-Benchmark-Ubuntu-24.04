@@ -75,10 +75,10 @@ TEMPLATES = [
         'key': 'find_output_multiline',
         'label': '2. Find output (tìm dòng hợp lý trong nhiều output)',
         'draft': {
-            'id': '3.3.4',
+            'id': '3.3.1.7',
             'member': 'member2',
             'type': 'Automated',
-            'title': 'Ensure broadcast icmp requests are ignored',
+            'title': 'Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured',
             'profiles': ['Level 1 - Server'],
             'description': 'Flow Bước 2: Bash in nhiều dòng output, tìm thấy dòng cấu hình hợp lý → PASS, không thấy → FAIL.',
             'audit': [
@@ -107,11 +107,11 @@ TEMPLATES = [
                 'enabled': True,
                 'risk': 'high',
                 'requires_approval': True,
-                'rollback_notes': 'Xóa /etc/sysctl.d/60-cis-3.3.4.conf và chạy sysctl --system',
+                'rollback_notes': 'Xóa /etc/sysctl.d/60-cis-3.3.1.7.conf và chạy sysctl --system',
                 'steps': [
                     {
                         'code': (
-                            'printf "net.ipv4.icmp_echo_ignore_broadcasts = 1\\n" > /etc/sysctl.d/60-cis-3.3.4.conf\n'
+                            'printf "net.ipv4.icmp_echo_ignore_broadcasts = 1\\n" > /etc/sysctl.d/60-cis-3.3.1.7.conf\n'
                             'sysctl -w net.ipv4.icmp_echo_ignore_broadcasts=1\n'
                         ),
                         'timeout': 60,
@@ -124,10 +124,10 @@ TEMPLATES = [
         'key': 'find_pass_custom',
         'label': '3. Find "PASS" (audit custom đã có PASS / FAIL)',
         'draft': {
-            'id': '1.5.2',
+            'id': '1.5.3',
             'member': 'member1',
             'type': 'Automated',
-            'title': 'Ensure ptrace_scope is restricted',
+            'title': 'Ensure kernel.yama.ptrace_scope is configured',
             'profiles': ['Level 1 - Server'],
             'description': 'Flow Bước 3: Script audit đã tự kết luận PASS / FAIL (hỗ trợ ** PASS **, [PASS], Status: PASS...).',
             'audit': [
@@ -158,11 +158,11 @@ TEMPLATES = [
                 'enabled': True,
                 'risk': 'high',
                 'requires_approval': True,
-                'rollback_notes': 'Xóa /etc/sysctl.d/60-cis-1.5.2.conf và chạy sysctl -w kernel.yama.ptrace_scope=0',
+                'rollback_notes': 'Xóa /etc/sysctl.d/60-cis-1.5.3.conf và chạy sysctl -w kernel.yama.ptrace_scope=0',
                 'steps': [
                     {
                         'code': (
-                            'printf "kernel.yama.ptrace_scope = 1\\n" > /etc/sysctl.d/60-cis-1.5.2.conf\n'
+                            'printf "kernel.yama.ptrace_scope = 1\\n" > /etc/sysctl.d/60-cis-1.5.3.conf\n'
                             'sysctl -w kernel.yama.ptrace_scope=1\n'
                         ),
                         'timeout': 60,
@@ -178,7 +178,7 @@ TEMPLATES = [
             'id': '7.1.4',
             'member': 'member3',
             'type': 'Automated',
-            'title': 'Ensure permissions on /etc/group- are configured',
+            'title': 'Ensure access to /etc/group- is configured',
             'profiles': ['Level 1 - Server'],
             'description': 'Kiểm tra quyền <= 0644 và chủ sở hữu root:root trên /etc/group-.',
             'audit': [
@@ -260,13 +260,16 @@ TEMPLATES = [
             'id': '1.2.1.1',
             'member': 'member1',
             'type': 'Manual',
-            'title': 'Ensure GPG keys are configured',
+            'title': 'Ensure the source.list and .source files use the Signed-By option',
             'profiles': ['Level 1 - Server'],
-            'description': 'Thu thập danh sách khóa APT để quản trị viên rà soát thủ công.',
-            'manual_criteria': 'Xác minh các GPG key đang dùng thuộc repository chính thức theo chính sách của tổ chức.',
+            'description': 'Liệt kê các tệp nguồn APT chưa dùng tùy chọn Signed-By để quản trị viên rà soát thủ công.',
+            'manual_criteria': 'Không có tệp nào được liệt kê; mọi nguồn APT đều khai báo Signed-By theo chính sách của tổ chức.',
             'audit': [
                 {
-                    'code': 'ls -la /etc/apt/trusted.gpg.d /etc/apt/keyrings 2>/dev/null || true\n',
+                    'code': (
+                        "grep -PRiLs -- '^([^#\\n\\r]+)?\\bSigned-By\\b' /etc/apt/sources.list "
+                        '/etc/apt/sources.list.d/*.{list,sources} || true\n'
+                    ),
                     'timeout': 30,
                     'execution': {'allowed_rc': [0], 'allow_stderr': False, 'stderr_ignore_patterns': []},
                     'evaluation': {'mode': 'evidence'},
@@ -286,6 +289,8 @@ SYNC_ITEMS = (
     'scripts/cis_workflow.py',
     'scripts/init_manual_results.py',
     'scripts/cis_controller_commands.sh',
+    'scripts/crosscheck_probe.py',
+    'scripts/crosscheck_report.py',
     'callback_plugins/cis_report.py',
     'playbooks/audit.yml',
     'playbooks/remediation.yml',
